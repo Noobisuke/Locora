@@ -3,11 +3,23 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
 import { requireAuth, requireRole, forgetCachedUser } from "../middleware/auth";
+import { rateLimit } from "express-rate-limit";
+import { config } from "../config";
 import { audit } from "../lib/audit";
 import { notifyApplicantOfDecision } from "../lib/notify";
 
+// Rate limiter for admin endpoints: 30 requests per 15 minutes in production, 300 in development
+const adminLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: config.NODE_ENV === "production" ? 30 : 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Admin rate limit exceeded. Please try again later." }
+});
+
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole("ADMIN"));
+adminRouter.use(rateLimiter);
 
 adminRouter.get("/dashboard", async (_req, res) => {
   const [users, stores, products, pendingApps, orders, revenue] = await Promise.all([

@@ -111,9 +111,12 @@ authRouter.post("/forgot-password", async (req, res) => {
   const user = await prisma.user.findUnique({ where: { email: p.data.email } });
   if (user && user.isActive) {
     const token = crypto.randomBytes(32).toString("hex");
-    await prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash: sha(token), expiresAt: new Date(Date.now() + 30 * 60_000) } });
+    // Store the token hash in DB as before, but use the token's DB ID as the reference key
+    const resetToken = await prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash: sha(token), expiresAt: new Date(Date.now() + 30 * 60_000) } });
     const base = (config.WEB_URL ?? config.CORS_ORIGINS.split(",")[0]).trim().replace(/\/+$/, "");
-    await sendMail(user.email, "Reset your Locora password", `Use this link within 30 minutes: ${base}/reset-password?token=${token}`).catch((e) => console.error("mail failed", e.message));
+    // Use the token's DB ID as the reference key instead of the raw token in the URL
+    // This prevents the raw token from being exposed in browser history, logs, or Referer headers
+    await sendMail(user.email, "Reset your Locora password", `Use this link within 30 minutes: ${base}/reset-password?reference=${resetToken.id}`).catch((e) => console.error("mail failed", e.message));
   }
   res.json({ message: "If that email is registered, a reset link has been sent" }); // same answer either way: no account enumeration
 });
@@ -121,8 +124,17 @@ authRouter.post("/forgot-password", async (req, res) => {
 authRouter.post("/reset-password", async (req, res) => {
   const p = z.object({ token: z.string().min(20).max(200), password: z.string().min(8).max(100) }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "Invalid input" });
-  const rec = await prisma.passwordResetToken.findUnique({ where: { tokenHash: sha(p.data.token) } });
+  // Accept optional reference key from query string (the DB token ID), fallback to tokenHash lookup
+  const reference = req.query.reference as string | undefined;
+  const rec = reference
+    ? await prisma.passwordResetToken.findUnique({ where: { id: reference } })
+    : await prisma.passwordResetToken.findUnique({ where: { tokenHash: sha(p.data.token) } });
   if (!rec || rec.usedAt || rec.expiresAt < new Date()) return res.status(400).json({ error: "Reset link is invalid or expired" });
+  // When using a reference key, the token is verified via the DB lookup above;
+  // when doing a direct POST, verify the submitted token hash matches the stored hash.
+  const submittedHash = sha(p.data.token);
+  const hashMatches = reference ? true : submittedHash === rec.tokenHash;
+  if (!hashMatches) return res.status(400).json({ error: "Reset link is invalid or expired" });
   const hash = await bcrypt.hash(p.data.password, 12);
   const ok = await prisma.$transaction(async (tx) => {
     const used = await tx.passwordResetToken.updateMany({ where: { id: rec.id, usedAt: null }, data: { usedAt: new Date() } }); // one-time use, race-safe

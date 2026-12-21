@@ -8,3 +8,6 @@ dist/
 uploads/*
 !uploads/.gitkeep
 expo-env.d.ts
+LOOPHOLE_ANALYSIS.md
+SECURITY_HARDENING_SUMMARY.md
+FIXES_SUMMARY.md
