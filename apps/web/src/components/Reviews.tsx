@@ -21,7 +21,7 @@ export default function Reviews({ productId }: { productId: string }) {
     <section className="stack" style={{ padding: "0 0 24px" }}>
       <h2 style={{ margin: 0 }}>Reviews {d && d.count > 0 && <span className="muted">· ★ {d.average} ({d.count})</span>}</h2>
       {d && d.count === 0 && <div className="muted">No reviews yet.</div>}
-      {d?.reviews.map((r) => <div key={r.id} className="panel"><strong>{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</strong> <span className="muted">{r.name} · {new Date(r.createdAt).toLocaleDateString("en-IN")}</span>{r.comment && <div>{r.comment}</div>}</div>)}
+      {d?.reviews.map((r) => <div key={r.id} className="review-card"><strong className="review-stars">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</strong> <span className="muted">{r.name} · {new Date(r.createdAt).toLocaleDateString("en-IN")}</span>{r.comment && <div style={{ marginTop: 4 }}>{r.comment}</div>}</div>)}
       {user && <form className="panel stack" onSubmit={submit} style={{ maxWidth: 480 }}>
         <strong>Write a review</strong><span className="muted">Only customers who received this product can review it.</span>
         <select aria-label="Rating" value={rating} onChange={(e) => setRating(Number(e.target.value))}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} star{n > 1 && "s"}</option>)}</select>

@@ -10,7 +10,7 @@ export default function Wishlist() {
   const router = useRouter();
   const [items, setItems] = useState<P[] | null>(null); const [error, setError] = useState("");
   const load = useCallback(() => { api<{ products: P[] }>("/wishlist").then((r) => setItems(r.products)).catch((e) => setError(e.message)); }, []);
-  useFocusEffect(load);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
   if (!items) return error ? <Text style={{ padding: 20, color: C.danger }}>{error}</Text> : <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
   return (
     <FlatList style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 12, gap: 10 }} data={items} keyExtractor={(p) => p.id}

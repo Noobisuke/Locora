@@ -3,18 +3,32 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { Suspense } from "react";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 
-export const metadata: Metadata = { title: "Locora — Everything Around You", description: "Shop from local stores in your city." };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const metadata: Metadata = {
+  title: { default: "Locora - Everything Around You", template: "%s · Locora" },
+  description: "Shop groceries, fashion, electronics and more from trusted local stores in your city. Fast local delivery, easy returns.",
+  applicationName: "Locora",
+  keywords: ["local shopping", "online store", "grocery delivery", "local sellers", "Locora"],
+  openGraph: {
+    title: "Locora - Everything Around You",
+    description: "Your City, Your Store. Shop from trusted local stores with fast delivery.",
+    siteName: "Locora",
+    type: "website",
+  },
+  icons: { icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230f766e'/><text x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='800' text-anchor='middle' fill='%23fff'>L</text></svg>" },
+};
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f766e" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en"><body>
       <AuthProvider>
-        <Suspense fallback={<header className="header"><div className="container header-row"><span className="logo">Loc<span>o</span>ra</span></div></header>}><Header /></Suspense>
         <a className="skip" href="#main">Skip to content</a>
+        <div className="announce"><div className="container">🚚 <span><strong>Free delivery</strong> on orders above ₹499 · Shop local, support your city</span></div></div>
+        <Suspense fallback={<header className="header"><div className="container header-row"><span className="logo"><span className="logo-mark">L</span>Loc<span>o</span>ra</span></div></header>}><Header /></Suspense>
         <main id="main">{children}</main>
-        <footer className="footer"><div className="container">© Locora — Everything Around You, Your City, Your Store. Development build.</div></footer>
+        <Footer />
       </AuthProvider>
     </body></html>
   );

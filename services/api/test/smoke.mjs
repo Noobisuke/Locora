@@ -1,7 +1,13 @@
 // End-to-end smoke test against a RUNNING, SEEDED Locora API. Use a DEVELOPMENT database only (it creates test users/products).
 // Run:  npm run smoke      (API_URL defaults to http://localhost:4000/api)
+import "dotenv/config";
+
 const API = process.env.API_URL ?? "http://localhost:4000/api";
-const ADMIN = { email: process.env.SEED_ADMIN_EMAIL ?? "admin@locora.local", password: process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe123!" };
+const ADMIN = { email: process.env.SEED_ADMIN_EMAIL ?? "", password: process.env.SEED_ADMIN_PASSWORD ?? "" };
+const STORE = {
+  email: process.env.SEED_STORE_EMAIL ?? "store@locora.shop",
+  password: process.env.SEED_STORE_PASSWORD ?? "",
+};
 const PW = "Password123!";
 const run = Date.now();
 let pass = 0, fail = 0;
@@ -111,9 +117,11 @@ try {
   check("approved seller creates product", np.status === 201, JSON.stringify(np.data));
   const pid = np.data.product.id;
   check("seller updates own product", (await call("PUT", `/seller/products/${pid}`, { token: s.token, body: { ...base, description: "Updated description" } })).status === 200);
-  const other = await call("POST", "/auth/login", { body: { email: "sample-seller@locora.local", password: "SampleSeller123!" } });
-  if (other.status === 200) check("another seller CANNOT edit this product", (await call("PUT", `/seller/products/${pid}`, { token: other.data.token, body: base })).status === 404);
-  else console.log("  SKIP other-seller isolation (seeded sample seller not found)");
+  if (STORE.password) {
+    const other = await call("POST", "/auth/login", { body: STORE });
+    if (other.status === 200) check("another seller CANNOT edit this product", (await call("PUT", `/seller/products/${pid}`, { token: other.data.token, body: base })).status === 404);
+    else console.log("  SKIP other-seller isolation (seeded store account login failed)");
+  } else console.log("  SKIP other-seller isolation (SEED_STORE_PASSWORD not set)");
   check("new product visible in public marketplace", (await call("GET", `/products?q=${encodeURIComponent(base.name)}`)).data.products.some((p) => p.id === pid));
   const fd = new FormData(); fd.append("image", new Blob(["not an image"], { type: "image/png" }), "fake.png");
   const up = await fetch(`${API}/seller/products/${pid}/images`, { method: "POST", headers: { Authorization: `Bearer ${s.token}` }, body: fd });

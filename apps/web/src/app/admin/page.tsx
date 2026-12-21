@@ -298,12 +298,11 @@ function Admin() {
                           )}
                           <div>
                             <strong>{p.name}</strong>
-                            {p.isSample && <span className="badge" style={{ marginLeft: "6px" }}>Sample</span>}
                             {p.isFeatured && <span className="badge" style={{ marginLeft: "6px", background: "#fef3c7", color: "#b45309" }}>Featured</span>}
                           </div>
                         </div>
                       </td>
-                      <td>{p.store?.name ?? "—"}</td>
+                      <td>{p.store?.name ?? "-"}</td>
                       <td><strong>{rupees(p.pricePaise)}</strong></td>
                       <td>
                         <span style={{ fontWeight: 600, color: p.stock > 0 ? "inherit" : "var(--danger)" }}>
@@ -369,7 +368,7 @@ function Admin() {
                   </div>
 
                   <div className="muted" style={{ fontSize: "0.88rem" }}>
-                    Payment: <strong>{o.payments?.[0]?.method ?? "N/A"}</strong> — Status: {o.payments?.[0]?.status ?? "N/A"}
+                    Payment: <strong>{o.payments?.[0]?.method ?? "N/A"}</strong> - Status: {o.payments?.[0]?.status ?? "N/A"}
                   </div>
 
                   <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "8px" }}>

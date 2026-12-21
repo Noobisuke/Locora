@@ -13,21 +13,45 @@ export default function Account() {
     api<{ products: Product[] }>("/wishlist").then((r) => setWish(r.products)).catch((e) => setError(e.message));
   };
   useEffect(() => { if (user) load(); }, [user]);
-  if (!ready) return <div className="container empty">Loading…</div>;
-  if (!user) return <div className="container empty">Please <Link href="/login?next=/account"><u>log in</u></Link>.</div>;
+  if (!ready) return <div className="container empty" style={{ marginTop: 32 }}>Loading…</div>;
+  if (!user) return <div className="container empty" style={{ marginTop: 32 }}>Please <Link href="/login?next=/account"><u>log in</u></Link>.</div>;
   return (
-    <div className="container stack" style={{ padding: "24px 16px" }}>
-      <h1 style={{ margin: 0 }}>My account</h1>
-      <div className="panel"><strong>{user.name}</strong><div className="muted">{user.email} · {user.role}</div></div>
-      {error && <div className="error">{error}</div>}
-      <h2>Saved addresses</h2>
-      {addresses.length === 0 && <div className="muted">No saved addresses. Add one at checkout.</div>}
-      {addresses.map((a) => <div key={a.id} className="panel row" style={{ justifyContent: "space-between" }}>
-        <span><strong>{a.label}</strong>{a.isDefault && <span className="badge ok"> default</span>}<br />{a.line1}, {a.city} {a.pincode} · {a.phone}</span>
-        <button className="btn sm danger" onClick={() => confirm("Delete address?") && api(`/addresses/${a.id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message))}>Delete</button></div>)}
-      <h2>Wishlist</h2>
-      {wish.length === 0 ? <div className="muted">Your wishlist is empty.</div> : <div className="grid">{wish.map((p) => <div key={p.id} className="stack"><ProductCard p={p} />
-        <button className="btn sm ghost" onClick={() => api(`/wishlist/${p.id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message))}>Remove</button></div>)}</div>}
+    <div className="container layout">
+      <aside className="panel stack" aria-label="Account navigation">
+        <h3 style={{ margin: 0 }}>My account</h3>
+        <strong>Overview</strong>
+        <Link href="/orders">My orders</Link>
+        <Link href="/addresses">Addresses</Link>
+        <Link href="/wishlist">Wishlist</Link>
+        <Link href="/cart">Cart</Link>
+        {user.role === "CUSTOMER" && <Link href="/seller/apply">Become a seller</Link>}
+      </aside>
+      <section className="stack">
+        <div className="panel">
+          <div className="row" style={{ gap: 14 }}>
+            <span className="seller-avatar" style={{ width: 52, height: 52, fontSize: "1.25rem" }}>{user.name.charAt(0).toUpperCase()}</span>
+            <div>
+              <h1 style={{ margin: 0, fontSize: "1.35rem" }}>{user.name}</h1>
+              <div className="muted">{user.email} · <span className="badge">{user.role}</span></div>
+            </div>
+          </div>
+        </div>
+        {error && <div className="error">{error}</div>}
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <div><h2 style={{ margin: 0 }}>Saved addresses</h2><p className="sub">{addresses.length} saved</p></div>
+          <Link className="section-link" href="/addresses">Manage addresses →</Link>
+        </div>
+        {addresses.length === 0 && <div className="empty" style={{ padding: "28px 16px" }}>No saved addresses. <Link href="/addresses"><u>Add one now</u></Link>.</div>}
+        {addresses.map((a) => <div key={a.id} className="panel row" style={{ justifyContent: "space-between" }}>
+          <span><strong>{a.label}</strong>{a.isDefault && <span className="badge ok" style={{ marginLeft: 6 }}>Default</span>}<br /><span className="muted">{a.line1}, {a.city} {a.pincode} · {a.phone}</span></span>
+          <button className="btn sm danger" onClick={() => confirm("Delete address?") && api(`/addresses/${a.id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message))}>Delete</button></div>)}
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <div><h2 style={{ margin: 0 }}>Wishlist</h2><p className="sub">{wish.length} saved item{wish.length === 1 ? "" : "s"}</p></div>
+          <Link className="section-link" href="/wishlist">View wishlist →</Link>
+        </div>
+        {wish.length === 0 ? <div className="empty" style={{ padding: "28px 16px" }}>Your wishlist is empty.</div> : <div className="grid">{wish.map((p) => <div key={p.id} className="stack" style={{ gap: 8 }}><ProductCard p={p} />
+          <button className="btn sm ghost" onClick={() => api(`/wishlist/${p.id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message))}>Remove</button></div>)}</div>}
+      </section>
     </div>
   );
 }

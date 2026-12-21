@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { api } from "@/lib/api";
 import { C, rupees } from "@/lib/theme";
@@ -12,8 +12,15 @@ export default function Order() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [o, setO] = useState<O | null>(null); const [error, setError] = useState("");
   useEffect(() => { api<{ order: O }>(`/orders/${id}`).then((r) => setO(r.order)).catch((e) => setError(e.message)); }, [id]);
-  const cancel = () => Alert.alert("Cancel order?", "This cannot be undone.", [{ text: "No" }, { text: "Yes, cancel", style: "destructive", onPress: async () => {
-    try { setO((await api<{ order: O }>(`/orders/${id}/cancel`, { method: "POST" })).order); } catch (e) { setError((e as Error).message); } } }]);
+  const cancel = () => {
+    const run = async () => {
+      try { setO((await api<{ order: O }>(`/orders/${id}/cancel`, { method: "POST" })).order); }
+      catch (e) { setError((e as Error).message); }
+    };
+    // Alert.alert is a no-op on react-native-web, so fall back to the browser confirm dialog there.
+    if (Platform.OS === "web") { if (window.confirm("Cancel this order? This cannot be undone.")) run(); return; }
+    Alert.alert("Cancel order?", "This cannot be undone.", [{ text: "No" }, { text: "Yes, cancel", style: "destructive", onPress: run }]);
+  };
   if (!o) return error ? <Text style={{ padding: 20, color: C.danger }}>{error}</Text> : <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 12, gap: 12 }}>
@@ -21,7 +28,7 @@ export default function Order() {
       {error ? <Text style={{ color: C.danger }}>{error}</Text> : null}
       <View style={{ backgroundColor: "#fff", borderRadius: 12, padding: 14, gap: 4 }}>
         <Text style={{ fontWeight: "700" }}>Status: {o.status.replaceAll("_", " ")}</Text>
-        <Text style={{ color: C.muted }}>Payment: {o.payments[0]?.method} — {o.payments[0]?.status}</Text>
+        <Text style={{ color: C.muted }}>Payment: {o.payments[0]?.method} - {o.payments[0]?.status}</Text>
         {o.fulfillments.map((f) => <Text key={f.id} style={{ color: C.muted }}>{f.store.name}: {f.status.replaceAll("_", " ")}{f.delivery ? ` · delivery ${f.delivery.status}` : ""}</Text>)}</View>
       <View style={{ backgroundColor: "#fff", borderRadius: 12, padding: 14, gap: 4 }}>
         {o.items.map((i) => <View key={i.id} style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={{ flex: 1 }}>{i.productName} × {i.quantity}</Text><Text>{rupees(i.unitPricePaise * i.quantity)}</Text></View>)}

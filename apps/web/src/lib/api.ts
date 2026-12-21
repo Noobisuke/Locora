@@ -1,4 +1,6 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+// Normalise the base URL so a trailing slash in the env var never produces "//" inside request paths.
+// Points at the deployed Locora API. Override with NEXT_PUBLIC_API_URL only if the API domain changes.
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "https://mylocoraapi.vercel.app/api").replace(/\/+$/, "");
 export const TOKEN_KEY = "locora_token";
 
 export class ApiError extends Error {
@@ -15,7 +17,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new ApiError(0, "Cannot reach the server. Is the Locora API running?");
+    throw new ApiError(0, "Cannot reach the server. Check your internet connection or try again in a moment.");
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
@@ -32,7 +34,7 @@ export function apiMessage(data: { error?: string; details?: Record<string, stri
 }
 
 export type Product = {
-  id: string; name: string; description: string; pricePaise: number; originalPricePaise: number | null; stock: number;
+  id: string; name: string; description: string; pricePaise: number; originalPricePaise: number | null; stock: number; isFeatured?: boolean;
   images: { id: string; url: string }[]; store: { id: string; name: string }; category: { name: string; slug: string };
 };
 export type CartData = {

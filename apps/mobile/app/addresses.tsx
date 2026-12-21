@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Platform, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { api } from "@/lib/api";
 import { C } from "@/lib/theme";
@@ -8,8 +8,13 @@ type A = { id: string; label: string; line1: string; city: string; pincode: stri
 export default function Addresses() {
   const [items, setItems] = useState<A[] | null>(null); const [error, setError] = useState("");
   const load = useCallback(() => { api<{ addresses: A[] }>("/addresses").then((r) => setItems(r.addresses)).catch((e) => setError(e.message)); }, []);
-  useFocusEffect(load);
-  const del = (id: string) => Alert.alert("Delete address?", "", [{ text: "No" }, { text: "Delete", style: "destructive", onPress: () => api(`/addresses/${id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message)) }]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const del = (id: string) => {
+    const run = () => api(`/addresses/${id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message));
+    // Alert.alert is a no-op on react-native-web, so fall back to the browser confirm dialog there.
+    if (Platform.OS === "web") { if (window.confirm("Delete address?")) run(); return; }
+    Alert.alert("Delete address?", "", [{ text: "No" }, { text: "Delete", style: "destructive", onPress: run }]);
+  };
   if (!items) return error ? <Text style={{ padding: 20, color: C.danger }}>{error}</Text> : <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
   return (
     <FlatList style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 12, gap: 10 }} data={items} keyExtractor={(a) => a.id}

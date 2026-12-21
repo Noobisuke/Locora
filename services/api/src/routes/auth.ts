@@ -105,7 +105,7 @@ authRouter.post("/forgot-password", async (req, res) => {
   if (user && user.isActive) {
     const token = crypto.randomBytes(32).toString("hex");
     await prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash: sha(token), expiresAt: new Date(Date.now() + 30 * 60_000) } });
-    const base = config.CORS_ORIGINS.split(",")[0].trim();
+    const base = (config.WEB_URL ?? config.CORS_ORIGINS.split(",")[0]).trim().replace(/\/+$/, "");
     await sendMail(user.email, "Reset your Locora password", `Use this link within 30 minutes: ${base}/reset-password?token=${token}`).catch((e) => console.error("mail failed", e.message));
   }
   res.json({ message: "If that email is registered, a reset link has been sent" }); // same answer either way: no account enumeration

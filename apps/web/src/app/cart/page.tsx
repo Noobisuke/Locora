@@ -15,15 +15,26 @@ export default function CartPage() {
     setError("");
     try { setCart(await api<CartData>("/cart/items", { method: "PUT", body: { productId, quantity } })); window.dispatchEvent(new Event("locora:cart")); } catch (e) { setError((e as Error).message); }
   }
-  if (!ready) return <div className="container empty">Loading…</div>;
-  if (!user) return <div className="container empty">Please <Link href="/login?next=/cart"><u>log in</u></Link> to see your cart.</div>;
-  if (!cart && !error) return <div className="container empty">Loading cart…</div>;
+  if (!ready) return <div className="container empty" style={{ marginTop: 32 }}>Loading…</div>;
+  if (!user) return <div className="container empty" style={{ marginTop: 32 }}>Please <Link href="/login?next=/cart"><u>log in</u></Link> to see your cart.</div>;
+  if (!cart && !error) return <div className="container"><div className="skeleton" style={{ marginTop: 28, minHeight: 260 }} /></div>;
   const blocked = cart?.items.some((i) => i.problem) ?? false;
+  const itemsCount = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
+  const progress = Math.min(100, Math.round(((cart?.subtotalPaise ?? 0) / 49900) * 100));
   return (
-    <div className="container" style={{ padding: "24px 16px" }}>
-      <h1>Your cart</h1>
-      {error && <div className="error">{error}</div>}
-      {cart && cart.items.length === 0 && <div className="empty">Your cart is empty. <Link href="/products"><u>Browse products</u></Link></div>}
+    <div className="container" style={{ padding: "28px 14px 48px" }}>
+      <div className="section-head">
+        <div><h1 style={{ margin: 0 }}>Your cart</h1><p className="sub">{itemsCount} item{itemsCount === 1 ? "" : "s"} from local stores</p></div>
+        <Link className="section-link" href="/products">← Continue shopping</Link>
+      </div>
+      {error && <div className="error" role="alert">{error}</div>}
+      {cart && cart.items.length === 0 && (
+        <div className="empty">
+          <div style={{ fontSize: "2rem", marginBottom: 8 }}>🛒</div>
+          <p style={{ marginBottom: 14 }}>Your cart is empty.</p>
+          <Link href="/products" className="btn">Browse products</Link>
+        </div>
+      )}
       {cart && cart.items.length > 0 && (
         <div className="cart-layout">
           <div className="panel">
@@ -31,24 +42,39 @@ export default function CartPage() {
               <div className="line" key={i.productId}>
                 <SafeImage src={i.image} alt={i.name} />
                 <div className="grow">
-                  <strong>{i.name}</strong><div className="muted">{i.store.name} · {rupees(i.unitPricePaise)}</div>
-                  {i.problem && <span className="badge bad">{i.problem}</span>}
+                  <Link href={`/products/${i.productId}`}><strong>{i.name}</strong></Link>
+                  <div className="muted">{i.store.name} · {rupees(i.unitPricePaise)} each</div>
+                  {i.problem && <span className="badge bad" style={{ marginTop: 4 }}>{i.problem}</span>}
                 </div>
-                <div className="qty"><button aria-label="Decrease" onClick={() => setQty(i.productId, i.quantity - 1)}>−</button><strong>{i.quantity}</strong>
-                  <button aria-label="Increase" onClick={() => setQty(i.productId, i.quantity + 1)}>+</button></div>
-                <button className="btn link" onClick={() => setQty(i.productId, 0)}>Remove</button>
-              </div>))}
+                <div className="qty" aria-label={`Quantity for ${i.name}`}>
+                  <button aria-label="Decrease quantity" onClick={() => setQty(i.productId, i.quantity - 1)}>−</button>
+                  <strong>{i.quantity}</strong>
+                  <button aria-label="Increase quantity" onClick={() => setQty(i.productId, i.quantity + 1)}>+</button>
+                </div>
+                <div style={{ minWidth: 80, textAlign: "right" }}><strong>{rupees(i.linePaise)}</strong></div>
+                <button className="btn link sm" onClick={() => setQty(i.productId, 0)} aria-label={`Remove ${i.name}`}>Remove</button>
+              </div>
+            ))}
           </div>
           <div className="panel stack" style={{ alignSelf: "start" }}>
-            <div className="row" style={{ justifyContent: "space-between" }}><span>Subtotal</span><strong>{rupees(cart.subtotalPaise)}</strong></div>
-            <div className="row" style={{ justifyContent: "space-between" }}><span>Delivery</span><strong>{cart.deliveryFeePaise ? rupees(cart.deliveryFeePaise) : "Free"}</strong></div>
-            <div className="row" style={{ justifyContent: "space-between", fontSize: "1.2rem" }}><span>Total</span><strong>{rupees(cart.totalPaise)}</strong></div>
+            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Order summary</h2>
+            {cart.deliveryFeePaise > 0 ? (
+              <div className="free-ship">
+                Add <strong>{rupees(49900 - cart.subtotalPaise)}</strong> more to get <strong>free delivery</strong>.
+                <div className="progress"><span style={{ width: `${progress}%` }} /></div>
+              </div>
+            ) : (
+              <div className="free-ship">🎉 You&apos;ve unlocked <strong>free delivery</strong>!</div>
+            )}
+            <div className="summary-line"><span>Subtotal</span><strong>{rupees(cart.subtotalPaise)}</strong></div>
+            <div className="summary-line"><span>Delivery</span><strong style={cart.deliveryFeePaise === 0 ? { color: "var(--ok)" } : undefined}>{cart.deliveryFeePaise ? rupees(cart.deliveryFeePaise) : "Free"}</strong></div>
+            <div className="summary-line total"><span>Total</span><span>{rupees(cart.totalPaise)}</span></div>
             {blocked && <div className="error">Fix or remove unavailable items before checkout.</div>}
-            {blocked ? <button className="btn" disabled>Checkout</button> : <Link className="btn" href="/checkout">Checkout</Link>}
-            {cart.deliveryFeePaise > 0 && <span className="muted">Add {rupees(49900 - cart.subtotalPaise)} more for free delivery.</span>}
-            <span className="muted">Final amount is confirmed by the server when you place the order.</span>
+            {blocked ? <button className="btn block" disabled>Checkout</button> : <Link className="btn block" href="/checkout">Proceed to checkout →</Link>}
+            <span className="muted" style={{ fontSize: ".78rem" }}>🔒 Secure checkout · Final amount confirmed by the server when you place the order.</span>
           </div>
-        </div>)}
+        </div>
+      )}
     </div>
   );
 }

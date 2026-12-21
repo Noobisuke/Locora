@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, StyleProp, Text, View, ViewStyle } from "react-native";
+import { Image, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { C } from "@/lib/theme";
 
 // Square-cropped image with a letter fallback if the URL is missing or fails to load.
@@ -12,10 +12,14 @@ export default function Img({ uri, label, style }: { uri?: string | null; label:
     </View>
   );
 }
+
 export const Btn = ({ title, onPress, disabled, kind }: { title: string; onPress: () => void; disabled?: boolean; kind?: "ghost" | "danger" }) => (
-  <Text onPress={disabled ? undefined : onPress} accessibilityRole="button" style={{
-    textAlign: "center", paddingVertical: 14, paddingHorizontal: 18, borderRadius: 12, fontWeight: "700", overflow: "hidden", opacity: disabled ? 0.5 : 1,
-    backgroundColor: kind === "ghost" ? "transparent" : kind === "danger" ? C.danger : C.brand, color: kind === "ghost" ? C.brand : "#fff",
-    borderWidth: kind === "ghost" ? 1 : 0, borderColor: C.brand,
-  }}>{title}</Text>
+  <Pressable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}
+    style={({ pressed }) => ({
+      paddingVertical: 14, paddingHorizontal: 18, borderRadius: 12, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+      backgroundColor: kind === "ghost" ? "transparent" : kind === "danger" ? C.danger : C.brand,
+      borderWidth: kind === "ghost" ? 1 : 0, borderColor: kind === "ghost" ? C.brand : "transparent",
+    })}>
+    <Text style={{ fontWeight: "700", fontSize: 15, color: kind === "ghost" ? C.brand : "#fff" }}>{title}</Text>
+  </Pressable>
 );

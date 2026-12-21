@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import { api, loadToken, setToken } from "./api";
+import { api, ApiError, loadToken, setToken } from "./api";
 
 type User = { id: string; name: string; email: string; role: string };
 export type Pending = { email: string; resendIn?: number; devCode?: string };
@@ -18,7 +18,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       try { if (await loadToken()) setUser((await api<{ user: User | null }>("/auth/me")).user); }
-      catch { await setToken(null); } finally { setReady(true); }
+      // Only discard the saved session on a real auth failure; a temporary network error must not log people out.
+      catch (e) { if (e instanceof ApiError && (e.status === 401 || e.status === 403)) await setToken(null); }
+      finally { setReady(true); }
     })();
   }, []);
   const save = async (r: { token: string; user: User }) => { await setToken(r.token); setUser(r.user); };

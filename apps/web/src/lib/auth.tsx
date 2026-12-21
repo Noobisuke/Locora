@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { api, TOKEN_KEY } from "./api";
+import { api, ApiError, TOKEN_KEY } from "./api";
 
 type User = { id: string; name: string; email: string; role: string };
 export type Pending = { email: string; resendIn?: number; devCode?: string };
@@ -19,7 +19,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!localStorage.getItem(TOKEN_KEY)) { setReady(true); return; }
-    api<{ user: User | null }>("/auth/me").then((r) => setUser(r.user)).catch(() => localStorage.removeItem(TOKEN_KEY)).finally(() => setReady(true));
+    api<{ user: User | null }>("/auth/me").then((r) => setUser(r.user)).catch((e) => {
+      // Only drop the session on a real auth failure; a temporary network error must not log people out.
+      if (e instanceof ApiError && e.status === 401) localStorage.removeItem(TOKEN_KEY);
+    }).finally(() => setReady(true));
   }, []);
   const refresh = async () => { try { setUser((await api<{ user: User | null }>("/auth/me")).user); } catch { /* keep current user */ } };
   useEffect(() => {

@@ -1,21 +1,27 @@
-# Locora API (Phase 2) — all untested
-Protected routes need `Authorization: Bearer <token>`. Money is in paise.
+# Locora API
+
+Protected routes need `Authorization: Bearer <token>`. Money is in paise. New accounts must verify their email with the 6-digit code before login returns a token.
 
 | Method & path | Auth | Purpose |
 |---|---|---|
 | GET /api/health | - | database connectivity |
-| POST /api/auth/register, /api/auth/login; GET /api/auth/me | - / token | accounts |
-| GET /api/categories, /api/products, /api/products/:id | - | browse (q, category, minPrice, maxPrice, sort, page) |
+| POST /api/auth/register | - | create account and send a verification code (no token yet) |
+| POST /api/auth/verify-email | - | confirm the code and receive a login token |
+| POST /api/auth/resend-code | - | send a fresh verification code |
+| POST /api/auth/login; GET /api/auth/me | - / token | accounts (unverified accounts receive 403 EMAIL_NOT_VERIFIED) |
+| POST /api/auth/forgot-password, /api/auth/reset-password | - | password reset by email |
+| GET /api/categories, /api/products, /api/products/:id | - | browse (q, category, minPrice, maxPrice, sort, page, featured) |
 | GET/POST /api/addresses; PUT/DELETE /api/addresses/:id | customer | own addresses only |
 | GET /api/cart; PUT /api/cart/items {productId, quantity}; DELETE /api/cart | customer | server-side cart and totals |
 | GET /api/wishlist; PUT/DELETE /api/wishlist/:productId | customer | wishlist |
 | POST /api/orders {addressId, paymentMethod:"COD", idempotencyKey?} | customer | place order from the cart |
 | GET /api/orders, /api/orders/:id; POST /api/orders/:id/cancel | customer | history, detail, cancel |
+| GET/POST /api/products/:id/reviews | - / buyer | verified-buyer reviews and ratings |
 
 Rules: delivery Rs 40, free from Rs 499 (src/lib/pricing.ts). Stock is reserved atomically inside the order
 transaction. One sub-order (seller_fulfillment) is created per store.
 
-## Phase 3 (seller + admin) — untested
+## Seller and admin
 Seller (`/api/seller`): POST /apply (customer) · GET /application · GET/PUT /store · GET /dashboard ·
 GET/POST /products · PUT/DELETE /products/:id (delete = deactivate) · POST /products/:id/images (multipart field `image`, JPEG/PNG/WebP, 5 MB, max 6) ·
 PUT /products/:id/images/:imageId/primary · DELETE /products/:id/images/:imageId · GET /orders · PATCH /fulfillments/:id/status
@@ -26,12 +32,12 @@ Admin (`/api/admin`, ADMIN only): GET /dashboard · GET /users · PATCH /users/:
 POST /seller-applications/:id/review {decision, note} (approval promotes the user to SELLER and creates the store) ·
 GET /products · PATCH /products/:id/moderation {blocked} · GET /orders · GET /audit-logs.
 
-## Phase 4 (delivery) — untested
+## Delivery
 Admin: GET /api/admin/delivery-partners · PATCH /api/admin/users/:id/delivery-partner {enabled} · POST /api/admin/fulfillments/:id/assign {partnerId} (only PACKED/HANDED_OVER).
 Delivery partner (`/api/delivery`, role DELIVERY + admin-approved): GET / (own assignments only) · PATCH /:id/status
 (ASSIGNED→PICKED_UP→IN_PROGRESS→DELIVERED|FAILED). When all sub-orders are delivered the order becomes DELIVERED and a COD payment becomes SUCCESS.
 
-## Phase 5 (Razorpay, test mode) — untested against the real gateway
+## Payments (Razorpay)
 | Method & path | Auth | Purpose |
 |---|---|---|
 | GET /api/payments/config | - | {onlineEnabled, keyId}; keyId is public, secret never exposed |

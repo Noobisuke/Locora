@@ -21,7 +21,7 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
   const [method, setMethod] = useState<"COD" | "ONLINE">("COD");
   const [onlineEnabled, setOnlineEnabled] = useState(false);
-  const key = useRef(typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`); // same key on retry = no duplicate order (randomUUID only exists on https/localhost, hence the fallback)
+  const key = useRef(typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   useEffect(() => {
     if (!user) return;
@@ -47,52 +47,72 @@ export default function Checkout() {
         catch (e) { setError((e as Error).message + " Your order is saved. You can pay from My orders."); setTimeout(() => router.push(`/orders/${r.order.id}?unpaid=1`), 2500); }
         return;
       }
-      window.dispatchEvent(new Event("locora:cart"));
       router.push(`/orders/${r.order.id}?placed=1`);
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
 
-  if (!ready) return <div className="container empty">Loading…</div>;
-  if (!user) return <div className="container empty">Please <Link href="/login?next=/checkout"><u>log in</u></Link> to check out.</div>;
-  if (cart && cart.items.length === 0 && !busy) return <div className="container empty">Your cart is empty. <Link href="/products"><u>Browse products</u></Link></div>;
+  if (!ready) return <div className="container empty" style={{ marginTop: 32 }}>Loading…</div>;
+  if (!user) return <div className="container empty" style={{ marginTop: 32 }}>Please <Link href="/login?next=/checkout"><u>log in</u></Link> to check out.</div>;
+  if (cart && cart.items.length === 0 && !busy) return <div className="container empty" style={{ marginTop: 32 }}>Your cart is empty. <Link href="/products"><u>Browse products</u></Link></div>;
   const problem = cart?.items.some((i) => i.problem) ?? false;
   const set = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
   return (
-    <div className="container" style={{ padding: "24px 16px" }}>
-      <h1>Checkout</h1>
-      {error && <div className="error" role="alert">{error}</div>}
+    <div className="container" style={{ padding: "28px 14px 48px" }}>
+      <div className="section-head">
+        <div><h1 style={{ margin: 0 }}>Checkout</h1><p className="sub">Confirm your address and payment method</p></div>
+        <Link className="section-link" href="/cart">← Back to cart</Link>
+      </div>
+      {error && <div className="error" role="alert" style={{ marginBottom: 14 }}>{error}</div>}
       <div className="detail" style={{ padding: 0 }}>
         <div className="panel stack">
-          <h2 style={{ margin: 0 }}>Delivery address</h2>
+          <h2 style={{ margin: 0, fontSize: "1.15rem" }}>📍 Delivery address</h2>
+          {addresses.length === 0 && !adding && <p className="muted">No saved addresses yet.</p>}
           {addresses.map((a) => (
-            <label key={a.id} className="row" style={{ fontWeight: 400, alignItems: "flex-start" }}>
-              <input type="radio" name="addr" style={{ width: 20, minHeight: 20 }} checked={sel === a.id} onChange={() => setSel(a.id)} />
-              <span><strong>{a.label}</strong><br />{a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.state} {a.pincode}<br /><span className="muted">{a.phone}</span></span>
+            <label key={a.id} className="pay-option" style={{ alignItems: "flex-start", fontWeight: 400 }}>
+              <input type="radio" name="addr" checked={sel === a.id} onChange={() => setSel(a.id)} />
+              <span><strong>{a.label}</strong>{a.isDefault && <span className="badge ok" style={{ marginLeft: 6 }}>Default</span>}<br />{a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.state} {a.pincode}<br /><span className="muted">{a.phone}</span></span>
             </label>))}
-          {!adding && <button className="btn ghost" onClick={() => setAdding(true)}>+ Add new address</button>}
+          {!adding && <button className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => setAdding(true)}>+ Add new address</button>}
           {adding && (
             <form className="stack" onSubmit={saveAddress}>
-              <input required placeholder="Label (Home, Work)" value={form.label} onChange={set("label")} />
-              <input required placeholder="Address line 1" value={form.line1} onChange={set("line1")} />
-              <input placeholder="Address line 2 (optional)" value={form.line2} onChange={set("line2")} />
-              <div className="row"><input required placeholder="City" value={form.city} onChange={set("city")} /><input required placeholder="State" value={form.state} onChange={set("state")} /></div>
-              <div className="row"><input required aria-label="Pincode" placeholder="Pincode (6 digits)" inputMode="numeric" pattern="[1-9][0-9]{5}" title="6-digit Indian pincode" maxLength={6} value={form.pincode} onChange={set("pincode")} /><input required aria-label="Phone" placeholder="Phone" inputMode="tel" pattern="[0-9+\- ]{7,15}" title="7-15 digits" value={form.phone} onChange={set("phone")} /></div>
-              <button className="btn" type="submit">Save address</button>
+              <label htmlFor="c-label">Label</label>
+              <input id="c-label" required placeholder="Label (Home, Work)" value={form.label} onChange={set("label")} />
+              <label htmlFor="c-l1">Address line 1</label>
+              <input id="c-l1" required placeholder="House / flat no., street" value={form.line1} onChange={set("line1")} />
+              <label htmlFor="c-l2">Address line 2 (optional)</label>
+              <input id="c-l2" placeholder="Area, landmark" value={form.line2} onChange={set("line2")} />
+              <div className="row">
+                <div className="stack" style={{ flex: "1 1 150px", gap: 6 }}><label htmlFor="c-city">City</label>
+                  <input id="c-city" required placeholder="City" value={form.city} onChange={set("city")} /></div>
+                <div className="stack" style={{ flex: "1 1 150px", gap: 6 }}><label htmlFor="c-state">State</label>
+                  <input id="c-state" required placeholder="State" value={form.state} onChange={set("state")} /></div>
+              </div>
+              <div className="row">
+                <div className="stack" style={{ flex: "1 1 130px", gap: 6 }}><label htmlFor="c-pin">Pincode</label>
+                  <input id="c-pin" required aria-label="Pincode" placeholder="Pincode (6 digits)" inputMode="numeric" pattern="[1-9][0-9]{5}" title="6-digit Indian pincode" maxLength={6} value={form.pincode} onChange={set("pincode")} /></div>
+                <div className="stack" style={{ flex: "1 1 150px", gap: 6 }}><label htmlFor="c-phone">Phone</label>
+                  <input id="c-phone" required aria-label="Phone" placeholder="Phone" inputMode="tel" pattern="[0-9+\- ]{7,15}" title="7-15 digits" value={form.phone} onChange={set("phone")} /></div>
+              </div>
+              <div className="row">
+                <button className="btn" type="submit">Save address</button>
+                {addresses.length > 0 && <button className="btn ghost" type="button" onClick={() => setAdding(false)}>Cancel</button>}
+              </div>
             </form>)}
         </div>
-        <div className="panel stack" style={{ alignSelf: "start" }}>
-          <h2 style={{ margin: 0 }}>Order summary</h2>
-          {cart?.items.map((i) => <div key={i.productId} className="row" style={{ justifyContent: "space-between" }}><span>{i.name} × {i.quantity}</span><span>{rupees(i.linePaise)}</span></div>)}
-          <hr style={{ width: "100%", border: 0, borderTop: "1px solid var(--line)" }} />
-          <div className="row" style={{ justifyContent: "space-between" }}><span>Delivery</span><span>{cart?.deliveryFeePaise ? rupees(cart.deliveryFeePaise) : "Free"}</span></div>
-          <div className="row" style={{ justifyContent: "space-between", fontSize: "1.2rem" }}><strong>Total</strong><strong>{cart ? rupees(cart.totalPaise) : "…"}</strong></div>
-          <div className="panel stack" style={{ background: "#f5f5f4", boxShadow: "none" }}>
+        <div className="panel stack checkout-summary" style={{ alignSelf: "start" }}>
+          <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Order summary</h2>
+          {cart?.items.map((i) => <div key={i.productId} className="summary-line"><span>{i.name} × {i.quantity}</span><span>{rupees(i.linePaise)}</span></div>)}
+          <div className="summary-line"><span>Delivery</span><span>{cart?.deliveryFeePaise ? rupees(cart.deliveryFeePaise) : "Free"}</span></div>
+          <div className="summary-line total"><span>Total</span><span>{cart ? rupees(cart.totalPaise) : "…"}</span></div>
+          <div className="stack" style={{ gap: 8 }}>
             <strong>Payment method</strong>
-            <label className="row" style={{ fontWeight: 400 }}><input type="radio" name="pay" style={{ width: 20, minHeight: 20 }} checked={method === "COD"} onChange={() => setMethod("COD")} /> Cash on delivery</label>
-            <label className="row" style={{ fontWeight: 400, opacity: onlineEnabled ? 1 : 0.5 }}><input type="radio" name="pay" style={{ width: 20, minHeight: 20 }} disabled={!onlineEnabled} checked={method === "ONLINE"} onChange={() => setMethod("ONLINE")} /> Pay online (UPI / card / netbanking via Razorpay)</label>
-            {!onlineEnabled && <span className="muted">Online payment is not configured on this server yet.</span>}</div>
+            <label className="pay-option"><input type="radio" name="pay" checked={method === "COD"} onChange={() => setMethod("COD")} /> 💵 Cash on delivery</label>
+            <label className="pay-option" style={{ opacity: onlineEnabled ? 1 : 0.5 }}><input type="radio" name="pay" disabled={!onlineEnabled} checked={method === "ONLINE"} onChange={() => setMethod("ONLINE")} /> 💳 Pay online (UPI / card / netbanking)</label>
+            {!onlineEnabled && <span className="muted" style={{ fontSize: ".8rem" }}>Online payment is not configured on this server yet.</span>}
+          </div>
           {problem && <div className="error">Some items are unavailable. <Link href="/cart"><u>Fix your cart</u></Link> first.</div>}
-          <button className="btn" disabled={busy || !sel || !cart || problem} onClick={placeOrder}>{busy ? "Please wait…" : method === "ONLINE" ? "Place order & pay" : "Place order"}</button>
+          <button className="btn block" disabled={busy || !sel || !cart || problem} onClick={placeOrder}>{busy ? "Please wait…" : method === "ONLINE" ? "Place order & pay" : "Place order"}</button>
+          <span className="muted" style={{ fontSize: ".78rem" }}>🔒 By placing this order you agree to Locora&apos;s terms of service.</span>
         </div>
       </div>
     </div>

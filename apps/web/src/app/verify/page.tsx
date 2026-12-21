@@ -53,23 +53,35 @@ function Form() {
     } catch (e) { setError((e as Error).message); }
   }
 
-  if (!email) return <div className="panel stack narrow"><h1 style={{ margin: 0 }}>Verify your email</h1><p className="muted">Start by creating an account.</p><Link className="btn" href="/register">Create account</Link></div>;
-  return (
-    <form className="panel stack narrow" onSubmit={(e) => { e.preventDefault(); submit(code); }}>
-      <h1 style={{ margin: 0 }}>Check your email</h1>
-      <p className="muted" style={{ margin: 0 }}>We sent a 6-digit code to <strong>{mask(email)}</strong>. It expires in 10 minutes. Not there? Check your spam folder.</p>
-      {devCode && <div className="notice warn" role="status">Development mode: no email service is connected, so no email was sent. Your code is <strong>{devCode}</strong>. <button type="button" className="btn link" onClick={() => onChange(devCode)}>Use it</button></div>}
-      {error && <div className="error" role="alert">{error}</div>}
-      {info && <div className="notice ok" role="status">{info}</div>}
-      <label htmlFor="code">Verification code</label>
-      <input id="code" ref={input} value={code} onChange={(e) => onChange(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••" aria-describedby="hint"
-        style={{ textAlign: "center", fontSize: "1.8rem", letterSpacing: ".5em", fontWeight: 700 }} />
-      <button className="btn" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Verify and continue"}</button>
-      <div className="row" id="hint" style={{ justifyContent: "space-between" }}>
-        <button type="button" className="btn link" disabled={left > 0} onClick={resend}>{left > 0 ? `Resend code in ${left}s` : "Resend code"}</button>
-        <Link href="/register" className="muted"><u>Use a different email</u></Link>
+  if (!email) return (
+    <div className="auth-wrap">
+      <div className="auth-card">
+        <h1>Verify your email</h1>
+        <p className="sub">Start by creating an account.</p>
+        <Link className="btn block" href="/register">Create account</Link>
       </div>
-    </form>
+    </div>
+  );
+  return (
+    <div className="auth-wrap">
+      <form className="auth-card" onSubmit={(e) => { e.preventDefault(); submit(code); }}>
+        <div className="auth-brand">
+          <span className="pill">✉️ Email verification</span>
+          <h1>Check your email</h1>
+          <p className="sub">We sent a 6-digit code to <strong>{mask(email)}</strong>. It expires in 10 minutes. Not there? Check your spam folder.</p>
+        </div>
+        {devCode && <div className="notice warn" role="status">Development mode: no email service is connected, so no email was sent. Your code is <strong>{devCode}</strong>. <button type="button" className="btn link sm" onClick={() => onChange(devCode)}>Use it</button></div>}
+        {error && <div className="error" role="alert">{error}</div>}
+        {info && <div className="notice ok" role="status">{info}</div>}
+        <label htmlFor="code">Verification code</label>
+        <input id="code" ref={input} className="code-input" value={code} onChange={(e) => onChange(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••" aria-describedby="hint" />
+        <button className="btn block" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Verify and continue"}</button>
+        <div className="row" id="hint" style={{ justifyContent: "space-between" }}>
+          <button type="button" className="btn link sm" disabled={left > 0} onClick={resend}>{left > 0 ? `Resend code in ${left}s` : "Resend code"}</button>
+          <Link href="/register" className="muted" style={{ fontSize: ".82rem" }}><u>Use a different email</u></Link>
+        </div>
+      </form>
+    </div>
   );
 }
 export default function Page() { return <Suspense fallback={<div className="container empty">Loading…</div>}><Form /></Suspense>; }

@@ -11,9 +11,9 @@ function Form() {
   const router = useRouter();
   const next = useSearchParams().get("next") || "/";
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
-  const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [show, setShow] = useState(false);
-  const other = `${"/register"}${safeNext !== "/" ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
+  const other = `/register${safeNext !== "/" ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
     try { await login(email, password); router.push(safeNext); }
@@ -27,16 +27,25 @@ function Form() {
     }
   }
   return (
-    <form className="panel stack narrow" onSubmit={submit}>
-      <h1 style={{ margin: 0 }}>Log in</h1>
-      {error && <div className="error" role="alert">{error}</div>}
-            <label htmlFor="e">Email</label><input id="e" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <label htmlFor="p">Password </label>
-      <div className="row" style={{ flexWrap: "nowrap" }}><input id="p" type={show ? "text" : "password"} autoComplete="current-password" required minLength={1} value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button type="button" className="btn ghost sm" onClick={() => setShow(!show)} aria-pressed={show}>{show ? "Hide" : "Show"}</button></div>
-      <button className="btn" disabled={busy}>{busy ? "Please wait…" : "Log in"}</button>
-      <span className="muted">New here? <Link href={other}><u>Create an account</u></Link></span>
-    </form>
+    <div className="auth-wrap">
+      <form className="auth-card" onSubmit={submit}>
+        <div className="auth-brand">
+          <Link href="/" className="logo"><span className="logo-mark">L</span>Loc<span>o</span>ra</Link>
+          <h1>Welcome back</h1>
+          <p className="sub">Log in to continue shopping from local stores</p>
+        </div>
+        {error && <div className="error" role="alert">{error}</div>}
+        <label htmlFor="e">Email</label>
+        <input id="e" type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label htmlFor="p">Password</label>
+        <div className="pw-row">
+          <input id="p" type={show ? "text" : "password"} autoComplete="current-password" required placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button type="button" className="btn ghost" onClick={() => setShow(!show)} aria-pressed={show}>{show ? "Hide" : "Show"}</button>
+        </div>
+        <button className="btn block" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+        <span className="auth-alt">New to Locora? <Link href={other}>Create an account</Link></span>
+      </form>
+    </div>
   );
 }
 export default function Page() { return <Suspense fallback={<div className="container empty">Loading…</div>}><Form /></Suspense>; }

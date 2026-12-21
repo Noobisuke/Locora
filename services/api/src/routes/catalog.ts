@@ -15,6 +15,7 @@ const listSchema = z.object({
   minPrice: z.coerce.number().int().min(0).optional(), // paise
   maxPrice: z.coerce.number().int().min(0).optional(),
   sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
+  featured: z.enum(["true", "1"]).optional(), // only featured products
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -23,9 +24,10 @@ const listSchema = z.object({
 catalogRouter.get("/products", async (req, res) => {
   const p = listSchema.safeParse(req.query);
   if (!p.success) return res.status(400).json({ error: "Invalid query", details: p.error.flatten().fieldErrors });
-  const { q, category, minPrice, maxPrice, sort, page, pageSize } = p.data;
+  const { q, category, minPrice, maxPrice, sort, featured, page, pageSize } = p.data;
   const where: Prisma.ProductWhereInput = {
     isActive: true, moderationBlocked: false, store: { isActive: true },
+    ...(featured && { isFeatured: true }),
     ...(q && { name: { contains: q, mode: "insensitive" } }),
     ...(category && { category: { slug: category } }),
     ...((minPrice !== undefined || maxPrice !== undefined) && { pricePaise: { gte: minPrice, lte: maxPrice } }),
