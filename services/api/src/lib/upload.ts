@@ -34,7 +34,8 @@ export async function uploadToCloudinary(buf: Buffer, mime: string): Promise<{ u
   const r = await fetch(`https://api.cloudinary.com/v1_1/${config.CLOUDINARY_CLOUD_NAME}/image/upload`, { method: "POST", body: form });
   if (!r.ok) throw new Error(`Cloudinary upload failed (${r.status})`);
   const data = (await r.json()) as { secure_url: string; public_id: string };
-  return { url: data.secure_url, publicId: data.public_id };
+  // Serve a size-limited, quality-optimised copy rather than the full-size original.
+  return { url: data.secure_url.replace("/upload/", "/upload/c_limit,w_1200,q_auto/"), publicId: data.public_id };
 }
 
 export async function deleteFromCloudinary(publicId: string): Promise<void> {

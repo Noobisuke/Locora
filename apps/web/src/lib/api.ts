@@ -65,7 +65,9 @@ export function api<T>(path: string, opts: ApiOpts = {}): Promise<T> {
     if (pending) return pending as Promise<T>;
   }
   const startEpoch = epoch;
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  // Only send Content-Type when there is a body. A bodyless GET without custom headers is a "simple" CORS
+  // request, so the browser skips the extra OPTIONS preflight round trip for all public catalogue reads.
+  const headers: Record<string, string> = opts.body ? { "Content-Type": "application/json" } : {};
   if (token && !isPublicPath(path)) headers.Authorization = `Bearer ${token}`;
   const run = (async (): Promise<T> => {
     let res: Response;

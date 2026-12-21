@@ -10,6 +10,10 @@ const nextConfig = {
     ],
     // Optimized versions are cached for 30 days so repeat views never re-download the originals.
     minimumCacheTTL: 2592000,
+    // Fewer distinct sizes means each photo is resized once and then served from cache for everyone.
+    formats: ["image/webp"],
+    deviceSizes: [420, 640, 828, 1080],
+    imageSizes: [70, 140, 220, 320],
   },
   async headers() {
     return [

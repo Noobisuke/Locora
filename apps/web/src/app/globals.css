@@ -53,7 +53,7 @@ textarea{resize:vertical}
 .announce{background:linear-gradient(90deg,var(--brand-dark),var(--brand) 55%,#0d9488);color:#ecfdf5;font-size:.8rem;letter-spacing:.01em}
 .announce .container{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding-top:6px;padding-bottom:6px;text-align:center;flex-wrap:wrap}
 .announce strong{color:#fff}
-.header{background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+.header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
 .header-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
 .logo{font-weight:800;font-size:1.5rem;color:var(--brand);letter-spacing:-.04em;display:inline-flex;align-items:center;gap:0;flex:none;white-space:nowrap}
 .logo span{color:var(--accent)}

@@ -41,6 +41,9 @@ function originAllowed(origin: string): boolean {
 if (config.NODE_ENV === "production") app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cors({
+  // Let browsers cache the CORS preflight (OPTIONS) answer. Without this, Chrome re-sends it every 5 seconds,
+  // which doubles the number of serverless invocations for every logged-in request.
+  maxAge: 86400,
   origin(origin, callback) {
     // No Origin header = mobile app, curl, health checks, server-to-server. CORS does not apply.
     if (!origin || originAllowed(origin)) return callback(null, true);
@@ -66,7 +69,10 @@ let lastExpire = 0;
 app.use(["/api/orders", "/api/cart", "/api/products"], async (_req: Request, _res: Response, next: NextFunction) => {
   if (process.env.VERCEL && Date.now() - lastExpire > 5 * 60_000) {
     lastExpire = Date.now();
-    await expireUnpaidOrders().catch((e) => console.error("expire job error", e));
+    // Never make a shopper wait for housekeeping: run it in the background. Only the orders routes wait for it,
+    // because those are the ones that show the cancelled status.
+    const job = expireUnpaidOrders().catch((e) => console.error("expire job error", e));
+    if (_req.baseUrl === "/api/orders") await job;
   }
   next();
 });
