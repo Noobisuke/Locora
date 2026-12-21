@@ -6,23 +6,25 @@ import { api, Order } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { rupees } from "@/lib/format";
 import { payOnline } from "@/lib/razorpay";
+import { useToast } from "@/components/Toast";
 
 function Detail() {
   const { id } = useParams<{ id: string }>();
   const sp = useSearchParams();
   const placed = sp.get("placed"); const paidFlag = sp.get("paid"); const unpaidFlag = sp.get("unpaid");
   const { user, ready } = useAuth();
+  const toast = useToast();
   const [o, setO] = useState<Order | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { if (user) api<{ order: Order }>(`/orders/${id}`).then((r) => setO(r.order)).catch((e) => setError(e.message)); }, [user, id]);
   const reload = () => api<{ order: Order }>(`/orders/${id}`).then((r) => setO(r.order)).catch((e) => setError(e.message));
   async function payNow() {
     setError("");
-    try { await payOnline(id, user!); await reload(); } catch (e) { setError((e as Error).message); }
+    try { await payOnline(id, user!); await reload(); toast.success("Payment received"); } catch (e) { const m = (e as Error).message; setError(m); toast.error(m); }
   }
   async function cancel() {
     if (!confirm("Cancel this order?")) return;
-    try { setO((await api<{ order: Order }>(`/orders/${id}/cancel`, { method: "POST" })).order); } catch (e) { setError((e as Error).message); }
+    try { setO((await api<{ order: Order }>(`/orders/${id}/cancel`, { method: "POST" })).order); toast.info("Order cancelled"); } catch (e) { const m = (e as Error).message; setError(m); toast.error(m); }
   }
   if (!ready || (user && !o && !error)) return <div className="container empty" style={{ marginTop: 32 }}>Loading…</div>;
   if (!user) return <div className="container empty" style={{ marginTop: 32 }}>Please <Link href="/login"><u>log in</u></Link>.</div>;

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, Product } from "@/lib/api";
+import { api, prefetchApi, Product } from "@/lib/api";
 import ProductCard from "@/components/ProductCard";
 
 const CAT_ICONS: Record<string, string> = {
@@ -21,10 +21,11 @@ export default function Home() {
   const [cats, setCats] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [featured, setFeatured] = useState<Product[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     api<{ categories: typeof cats }>("/categories").then((r) => setCats(r.categories)).catch(() => {});
-    api<{ products: Product[] }>("/products?sort=newest&pageSize=12").then((r) => setProducts(r.products)).catch((e) => setError(e.message));
+    api<{ products: Product[]; total: number }>("/products?sort=newest&pageSize=12").then((r) => { setProducts(r.products); setTotal(r.total); }).catch((e) => setError(e.message));
     api<{ products: Product[] }>("/products?featured=true&pageSize=8").then((r) => setFeatured(r.products)).catch(() => {});
   }, []);
   return (<>
@@ -39,7 +40,7 @@ export default function Home() {
             <Link className="btn outline" href="/seller/apply">Sell on Locora</Link>
           </div>
           <div className="hero-stats">
-            <div className="hero-stat"><b>500+</b><span>Local products</span></div>
+            <div className="hero-stat"><b>{total ?? 48}</b><span>Local products</span></div>
             <div className="hero-stat"><b>₹499+</b><span>Free delivery</span></div>
             <div className="hero-stat"><b>100%</b><span>Secure checkout</span></div>
           </div>
@@ -67,11 +68,11 @@ export default function Home() {
         <section className="section">
           <div className="section-head">
             <div><h2>Shop by category</h2><p className="sub">Find what you need from stores around the corner</p></div>
-            <Link className="section-link" href="/products">View all →</Link>
+            <Link className="section-link" href="/products" onMouseEnter={() => prefetchApi("/products")} onFocus={() => prefetchApi("/products")}>View all →</Link>
           </div>
           <div className="cat-grid">
             {cats.slice(0, 6).map((c) => (
-              <Link key={c.id} className="cat-card" href={`/products?category=${c.slug}`}>
+              <Link key={c.id} className="cat-card" href={`/products?category=${c.slug}`} onMouseEnter={() => prefetchApi(`/products?category=${c.slug}`)} onFocus={() => prefetchApi(`/products?category=${c.slug}`)}>
                 <span className="cat-icon">{CAT_ICONS[c.slug] ?? "🛍️"}</span>
                 <b>{c.name}</b>
               </Link>
@@ -84,7 +85,7 @@ export default function Home() {
         <section className="section">
           <div className="section-head">
             <div><h2>Featured picks</h2><p className="sub">Hand-picked deals from local sellers</p></div>
-            <Link className="section-link" href="/products?featured=true">See all featured →</Link>
+            <Link className="section-link" href="/products?featured=true" onMouseEnter={() => prefetchApi("/products?featured=true")} onFocus={() => prefetchApi("/products?featured=true")}>See all featured →</Link>
           </div>
           <div className="grid">{featured.map((p) => <ProductCard key={p.id} p={p} />)}</div>
         </section>
@@ -93,7 +94,7 @@ export default function Home() {
       <section className="section">
         <div className="section-head">
           <div><h2>Recently added</h2><p className="sub">Fresh arrivals across your city</p></div>
-          <Link className="section-link" href="/products">Browse all products →</Link>
+          <Link className="section-link" href="/products" onMouseEnter={() => prefetchApi("/products")} onFocus={() => prefetchApi("/products")}>Browse all products →</Link>
         </div>
         {error && <div className="error">{error}</div>}
         {!products && !error && <div className="grid">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="skeleton" />)}</div>}

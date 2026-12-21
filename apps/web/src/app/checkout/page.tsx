@@ -6,11 +6,13 @@ import { api, Address, CartData } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { rupees } from "@/lib/format";
 import { payOnline } from "@/lib/razorpay";
+import { useToast } from "@/components/Toast";
 
 const blank = { label: "Home", line1: "", line2: "", city: "", state: "Punjab", pincode: "", phone: "" };
 
 export default function Checkout() {
   const { user, ready } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const [cart, setCart] = useState<CartData | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -35,7 +37,8 @@ export default function Checkout() {
     try {
       const r = await api<{ address: Address }>("/addresses", { method: "POST", body: { ...form, line2: form.line2 || undefined } });
       setAddresses([r.address, ...addresses]); setSel(r.address.id); setAdding(false); setForm(blank);
-    } catch (err) { setError((err as Error).message); }
+      toast.success("Address saved");
+    } catch (err) { const m = (err as Error).message; setError(m); toast.error(m); }
   }
   async function placeOrder() {
     setBusy(true); setError("");
@@ -43,12 +46,14 @@ export default function Checkout() {
       const r = await api<{ order: { id: string } }>("/orders", { method: "POST", body: { addressId: sel, paymentMethod: method, idempotencyKey: key.current } });
       window.dispatchEvent(new Event("locora:cart"));
       if (method === "ONLINE" && user) {
+        toast.info("Order created. Complete payment to confirm it.");
         try { const out = await payOnline(r.order.id, user); router.push(`/orders/${r.order.id}?${out === "paid" ? "paid=1" : "unpaid=1"}`); }
-        catch (e) { setError((e as Error).message + " Your order is saved. You can pay from My orders."); setTimeout(() => router.push(`/orders/${r.order.id}?unpaid=1`), 2500); }
+        catch (e) { const m = (e as Error).message + " Your order is saved. You can pay from My orders."; setError(m); toast.error("Payment was not completed. You can retry from My orders."); setTimeout(() => router.push(`/orders/${r.order.id}?unpaid=1`), 2500); }
         return;
       }
+      toast.success("Order placed successfully");
       router.push(`/orders/${r.order.id}?placed=1`);
-    } catch (err) { setError((err as Error).message); setBusy(false); }
+    } catch (err) { const m = (err as Error).message; setError(m); toast.error(m); setBusy(false); }
   }
 
   if (!ready) return <div className="container empty" style={{ marginTop: 32 }}>Loading…</div>;

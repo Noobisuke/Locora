@@ -5,9 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import { saveHint } from "@/lib/verifyHint";
+import { useToast } from "@/components/Toast";
 
 function Form() {
   const { login } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const next = useSearchParams().get("next") || "/";
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
@@ -16,7 +18,7 @@ function Form() {
   const other = `/register${safeNext !== "/" ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
-    try { await login(email, password); router.push(safeNext); }
+    try { const u = await login(email, password); toast.success(`Welcome back, ${u.name.split(" ")[0]}!`); router.push(safeNext); }
     catch (err) {
       if (err instanceof ApiError && err.data.code === "EMAIL_NOT_VERIFIED") {
         saveHint({ email: err.data.email ?? email, devCode: err.data.devCode, resendIn: err.data.resendIn });

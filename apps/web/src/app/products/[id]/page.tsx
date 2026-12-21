@@ -1,20 +1,23 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { api, CartData, Product } from "@/lib/api";
+import { api, CartData, Product, primeApiCache } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { rupees } from "@/lib/format";
 import SafeImage from "@/components/SafeImage";
 import Reviews from "@/components/Reviews";
+import { useToast } from "@/components/Toast";
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const router = useRouter();
+  const toast = useToast();
   const [p, setP] = useState<Product | null>(null);
   const [error, setError] = useState("");
-  const [msg, setMsg] = useState("");
+  const [adding, setAdding] = useState(false);
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
 
@@ -23,20 +26,23 @@ export default function ProductPage() {
 
   async function addToCart() {
     if (!user) return needLogin();
-    setMsg(""); setError("");
+    if (adding || !p) return;
+    setAdding(true);
     try {
       const cart = await api<CartData>("/cart");
       const have = cart.items.find((i) => i.productId === id)?.quantity ?? 0;
-      const next = Math.min(have + qty, p?.stock ?? have + qty);
-      await api("/cart/items", { method: "PUT", body: { productId: id, quantity: next } });
-      window.dispatchEvent(new Event("locora:cart"));
-      setMsg(next === have + qty ? `Added to cart (${next} in cart)` : `Cart updated: only ${next} available`);
+      const next = Math.min(have + qty, p.stock);
+      const updated = await api<CartData>("/cart/items", { method: "PUT", body: { productId: id, quantity: next } });
+      primeApiCache("/cart", updated);
+      window.dispatchEvent(new CustomEvent("locora:cart", { detail: updated }));
+      toast.success(next === have + qty ? `Added to cart (${next} in cart)` : `Cart updated: only ${next} available`);
     }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { toast.error((e as Error).message); }
+    finally { setAdding(false); }
   }
   async function wishlist() {
     if (!user) return needLogin();
-    try { await api(`/wishlist/${id}`, { method: "PUT" }); setMsg("Saved to wishlist"); } catch (e) { setError((e as Error).message); }
+    try { await api(`/wishlist/${id}`, { method: "PUT" }); toast.success("Saved to wishlist"); } catch (e) { toast.error((e as Error).message); }
   }
 
   if (error && !p) return <div className="container empty" style={{ margin: "32px auto" }}>{error} <Link href="/products" className="btn sm" style={{ marginLeft: 8 }}>Browse products</Link></div>;
@@ -58,11 +64,11 @@ export default function ProductPage() {
         <div className="gallery-main">
           <div style={{ position: "relative" }}>
             {off > 0 && <span className="discount-tag">{off}% OFF</span>}
-            <SafeImage key={img} src={p.images[img]?.url} alt={p.name} />
+            <SafeImage key={img} src={p.images[img]?.url} alt={p.name} priority sizes="(max-width: 860px) 100vw, 520px" />
           </div>
         </div>
         {p.images.length > 1 && <div className="thumbs">{p.images.map((im, i) => (
-          <button key={im.id} className={i === img ? "on" : ""} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={im.url} alt="" /></button>))}</div>}
+          <button key={im.id} className={i === img ? "on" : ""} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`}><Image src={im.url} alt="" width={70} height={70} sizes="70px" quality={60} /></button>))}</div>}
       </div>
       <div className="info-card">
         <div className="info-meta">
@@ -84,14 +90,13 @@ export default function ProductPage() {
               <strong>{qty}</strong>
               <button aria-label="Increase quantity" onClick={() => setQty(Math.min(p.stock, qty + 1))}>+</button>
             </div>
-            <button className="btn" style={{ flex: "1 1 180px" }} disabled={out} onClick={addToCart}>{out ? "Unavailable" : "Add to cart"}</button>
+            <button className="btn" style={{ flex: "1 1 180px" }} disabled={out || adding} onClick={addToCart}>{adding ? "Adding…" : out ? "Unavailable" : "Add to cart"}</button>
           </div>
         )}
         <div className="buy-row">
           <button className="btn ghost" onClick={wishlist}>♡ Save to wishlist</button>
           {user && <button className="btn link" onClick={() => router.push("/cart")}>View cart →</button>}
         </div>
-        {msg && <div className="badge ok" role="status" style={{ alignSelf: "flex-start" }}>{msg}</div>}
         {error && <div className="error" role="alert">{error}</div>}
         <div className="perks">
           <div className="perk"><span className="ic">🚚</span> Free delivery above ₹499</div>

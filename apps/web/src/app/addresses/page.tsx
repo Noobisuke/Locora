@@ -3,15 +3,17 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, Address } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useToast } from "@/components/Toast";
 
 const EMPTY = { label: "Home", line1: "", line2: "", city: "", state: "", pincode: "", phone: "", isDefault: false };
 
 export default function AddressesPage() {
   const { user, ready } = useAuth();
+  const toast = useToast();
   const [list, setList] = useState<Address[] | null>(null);
   const [f, setF] = useState({ ...EMPTY });
   const [editing, setEditing] = useState<string | null>(null);
-  const [error, setError] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   const load = () => api<{ addresses: Address[] }>("/addresses").then((r) => setList(r.addresses)).catch((e) => setError(e.message));
   useEffect(() => { if (user) load(); }, [user]);
   if (!ready) return <div className="container empty">Loading…</div>;
@@ -19,14 +21,20 @@ export default function AddressesPage() {
 
   function reset() { setF({ ...EMPTY }); setEditing(null); }
   async function save(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setError(""); setMsg("");
+    e.preventDefault(); setBusy(true); setError("");
     try {
       const body = { ...f, line2: f.line2 || undefined };
       if (editing) await api(`/addresses/${editing}`, { method: "PUT", body });
       else await api("/addresses", { method: "POST", body });
-      setMsg(editing ? "Address updated" : "Address added"); reset(); load();
-    } catch (err) { setError((err as Error).message); }
+      toast.success(editing ? "Address updated" : "Address added");
+      reset(); load();
+    } catch (err) { const m = (err as Error).message; setError(m); toast.error(m); }
     finally { setBusy(false); }
+  }
+  async function remove(a: Address) {
+    if (!confirm("Delete this address?")) return;
+    try { await api(`/addresses/${a.id}`, { method: "DELETE" }); toast.info("Address deleted"); load(); }
+    catch (e) { const m = (e as Error).message; setError(m); toast.error(m); }
   }
   function startEdit(a: Address) {
     setEditing(a.id);
@@ -45,7 +53,6 @@ export default function AddressesPage() {
       </aside>
       <section className="stack">
         <h1 style={{ margin: 0 }}>Saved addresses</h1>
-        {msg && <div className="notice ok" role="status">{msg}</div>}
         {error && <div className="error" role="alert">{error}</div>}
         <form className="panel stack" onSubmit={save}>
           <h2 style={{ margin: 0, fontSize: "1.1rem" }}>{editing ? "Edit address" : "Add a new address"}</h2>
@@ -85,7 +92,7 @@ export default function AddressesPage() {
             </div>
             <div className="cell-actions">
               <button className="btn sm ghost" onClick={() => startEdit(a)}>Edit</button>
-              <button className="btn sm danger" onClick={() => confirm("Delete this address?") && api(`/addresses/${a.id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message))}>Delete</button>
+              <button className="btn sm danger" onClick={() => remove(a)}>Delete</button>
             </div>
           </div>
         ))}

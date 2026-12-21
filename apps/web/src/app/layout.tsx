@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { ToastProvider } from "@/components/Toast";
 import { Suspense } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -23,13 +24,15 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en"><body>
-      <AuthProvider>
-        <a className="skip" href="#main">Skip to content</a>
-        <div className="announce"><div className="container">🚚 <span><strong>Free delivery</strong> on orders above ₹499 · Shop local, support your city</span></div></div>
-        <Suspense fallback={<header className="header"><div className="container header-row"><span className="logo"><span className="logo-mark">L</span>Loc<span>o</span>ra</span></div></header>}><Header /></Suspense>
-        <main id="main">{children}</main>
-        <Footer />
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <a className="skip" href="#main">Skip to content</a>
+          <div className="announce"><div className="container">🚚 <span><strong>Free delivery</strong> on orders above ₹499 · Shop local, support your city</span></div></div>
+          <Suspense fallback={<header className="header"><div className="container header-row"><span className="logo"><span className="logo-mark">L</span>Loc<span>o</span>ra</span></div></header>}><Header /></Suspense>
+          <main id="main">{children}</main>
+          <Footer />
+        </AuthProvider>
+      </ToastProvider>
     </body></html>
   );
 }

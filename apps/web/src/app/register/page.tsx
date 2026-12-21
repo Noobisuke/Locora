@@ -4,9 +4,11 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { saveHint } from "@/lib/verifyHint";
+import { useToast } from "@/components/Toast";
 
 function Form() {
   const { register } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const next = useSearchParams().get("next") || "/";
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
@@ -15,7 +17,7 @@ function Form() {
   const other = `/login${safeNext !== "/" ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
-    try { const sent = await register(name, email, password); saveHint(sent); router.push(`/verify?email=${encodeURIComponent(sent.email)}${safeNext !== "/" ? `&next=${encodeURIComponent(safeNext)}` : ""}`); }
+    try { const sent = await register(name, email, password); saveHint(sent); toast.success("Account created. Check your email for the 6-digit code."); router.push(`/verify?email=${encodeURIComponent(sent.email)}${safeNext !== "/" ? `&next=${encodeURIComponent(safeNext)}` : ""}`); }
     catch (err) { setError((err as Error).message); setBusy(false); }
   }
   return (

@@ -6,6 +6,7 @@ import { prisma } from "../db";
 export const catalogRouter = Router();
 
 catalogRouter.get("/categories", async (_req, res) => {
+  res.set("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=3600");
   res.json({ categories: await prisma.category.findMany({ orderBy: { name: "asc" } }) });
 });
 
@@ -41,6 +42,9 @@ catalogRouter.get("/products", async (req, res) => {
       include: { images: { orderBy: { sortOrder: "asc" } }, store: { select: { id: true, name: true } }, category: true },
     }),
   ]);
+  // The public catalogue changes slowly and is the same for every visitor, so let the browser
+  // reuse it briefly and Vercel's edge serve it for a minute.
+  res.set("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300");
   res.json({ total, page, pageSize, products });
 });
 
@@ -50,5 +54,6 @@ catalogRouter.get("/products/:id", async (req, res) => {
     include: { images: { orderBy: { sortOrder: "asc" } }, store: true, category: true },
   });
   if (!product) return res.status(404).json({ error: "Product not found" });
+  res.set("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");
   res.json({ product });
 });

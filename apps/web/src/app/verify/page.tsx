@@ -4,11 +4,13 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { readHint, saveHint } from "@/lib/verifyHint";
+import { useToast } from "@/components/Toast";
 
 const mask = (e: string) => { const [u, d] = e.split("@"); return `${u.slice(0, 2)}${"*".repeat(Math.max(1, u.length - 2))}@${d}`; };
 
 function Form() {
   const { verifyEmail, resendCode } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const sp = useSearchParams();
   const email = (sp.get("email") ?? "").toLowerCase();
@@ -35,8 +37,8 @@ function Form() {
   async function submit(c: string) {
     if (busy || c.length !== 6) return;
     setBusy(true); setError(""); setInfo("");
-    try { await verifyEmail(email, c); router.replace(safeNext); }
-    catch (e) { setError((e as Error).message); setBusy(false); setCode(""); input.current?.focus(); }
+    try { await verifyEmail(email, c); toast.success("Email verified. Welcome to Locora!"); router.replace(safeNext); }
+    catch (e) { const m = (e as Error).message; setError(m); setBusy(false); setCode(""); input.current?.focus(); }
   }
   function onChange(v: string) {
     const digits = v.replace(/\D/g, "").slice(0, 6);
@@ -50,6 +52,7 @@ function Form() {
       saveHint({ email, devCode: r.devCode, resendIn: r.resendIn });
       setDevCode(r.devCode); setLeft(r.resendIn ?? 60);
       setInfo(r.resendIn ? `Please wait ${r.resendIn}s before asking for another code.` : "A new code has been sent.");
+      if (!r.resendIn && !r.devCode) toast.success("A new verification code has been sent.");
     } catch (e) { setError((e as Error).message); }
   }
 

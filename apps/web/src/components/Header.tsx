@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { api, CartData } from "@/lib/api";
+import { api, CartData, prefetchApi, primeApiCache } from "@/lib/api";
 
 const CATS = [
   { name: "Grocery", slug: "grocery", icon: "🥦" },
@@ -13,6 +13,8 @@ const CATS = [
   { name: "Beauty", slug: "beauty", icon: "✨" },
   { name: "Books", slug: "books-stationery", icon: "📚" },
 ];
+
+const countOf = (c: CartData) => c.items.reduce((s, i) => s + i.quantity, 0);
 
 export default function Header() {
   const { user, logout } = useAuth();
@@ -25,13 +27,19 @@ export default function Header() {
   // Cart badge: refreshed on login/logout and whenever any page announces a cart change.
   useEffect(() => {
     if (!user) { setCount(0); return; }
-    const load = () => api<CartData>("/cart").then((c) => setCount(c.items.reduce((s, i) => s + i.quantity, 0))).catch(() => {});
+    const load = (e?: Event) => {
+      const detail = (e as CustomEvent<CartData | undefined> | undefined)?.detail;
+      if (detail) { primeApiCache("/cart", detail); setCount(countOf(detail)); return; }
+      api<CartData>("/cart").then((c) => setCount(countOf(c))).catch(() => {});
+    };
     load();
-    window.addEventListener("locora:cart", load);
-    return () => window.removeEventListener("locora:cart", load);
+    const onCart = (e: Event) => load(e);
+    window.addEventListener("locora:cart", onCart);
+    return () => window.removeEventListener("locora:cart", onCart);
   }, [user]);
   const go = () => setOpen(false);
   const activeCat = sp.get("category");
+  const warm = (path: string) => { prefetchApi(path); };
   return (
     <>
       <header className="header">
@@ -62,10 +70,16 @@ export default function Header() {
         </div>
         <div className="cat-nav">
           <div className="container">
-            <Link className={`cat-link ${!activeCat && sp.get("q") ? "" : ""}`} href="/products">🛍️ All</Link>
-            <Link className={`cat-link ${sp.get("featured") ? "on" : ""}`} href="/products?featured=true">⭐ Featured</Link>
+            <Link className="cat-link" href="/products" onMouseEnter={() => warm("/products")} onFocus={() => warm("/products")}>🛍️ All</Link>
+            <Link className={`cat-link ${sp.get("featured") ? "on" : ""}`} href="/products?featured=true" onMouseEnter={() => warm("/products?featured=true")} onFocus={() => warm("/products?featured=true")}>⭐ Featured</Link>
             {CATS.map((c) => (
-              <Link key={c.slug} className={`cat-link ${activeCat === c.slug ? "on" : ""}`} href={`/products?category=${c.slug}`}>{c.icon} {c.name}</Link>
+              <Link
+                key={c.slug}
+                className={`cat-link ${activeCat === c.slug ? "on" : ""}`}
+                href={`/products?category=${c.slug}`}
+                onMouseEnter={() => warm(`/products?category=${c.slug}`)}
+                onFocus={() => warm(`/products?category=${c.slug}`)}
+              >{c.icon} {c.name}</Link>
             ))}
           </div>
         </div>

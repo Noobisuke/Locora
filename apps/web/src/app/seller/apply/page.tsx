@@ -3,9 +3,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useToast } from "@/components/Toast";
 
 export default function Apply() {
   const { user, ready, refresh } = useAuth();
+  const toast = useToast();
   const [app, setApp] = useState<{ status: string; reviewNote: string | null; storeName: string } | null>(null);
   const [f, setF] = useState({ storeName: "", description: "", contactPhone: "", address: "", serviceArea: "" });
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
@@ -15,8 +17,8 @@ export default function Apply() {
   if (user.role === "SELLER") return <div className="container empty">You are an approved seller. <Link href="/seller"><u>Open your dashboard</u></Link></div>;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
-    try { const r = await api<{ application: NonNullable<typeof app> }>("/seller/apply", { method: "POST", body: { ...f, description: f.description || undefined } }); setApp(r.application); }
-    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+    try { const r = await api<{ application: NonNullable<typeof app> }>("/seller/apply", { method: "POST", body: { ...f, description: f.description || undefined } }); setApp(r.application); toast.success("Application submitted. We will review it shortly."); }
+    catch (err) { const m = (err as Error).message; setError(m); toast.error(m); } finally { setBusy(false); }
   }
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   return (

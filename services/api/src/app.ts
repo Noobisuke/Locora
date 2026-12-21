@@ -47,6 +47,9 @@ app.use(cors({
     return callback(null, false);
   },
 }));
+// Responses vary by Origin because CORS is echoed per allowed origin. Without this, an edge cache
+// could serve one origin's header to another. It also keeps cached catalogue responses separated.
+app.use((_req, res, next) => { res.vary("Origin"); next(); });
 
 // Webhook must see the RAW body (for signature check), so it is registered BEFORE express.json().
 app.post("/api/payments/razorpay/webhook", express.raw({ type: "application/json", limit: "100kb" }), razorpayWebhook);

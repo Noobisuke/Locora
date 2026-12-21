@@ -4,13 +4,22 @@ import { useEffect, useState } from "react";
 import { api, Product } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import ProductCard from "@/components/ProductCard";
+import { useToast } from "@/components/Toast";
 
 export default function WishlistPage() {
   const { user, ready } = useAuth();
+  const toast = useToast();
   const [items, setItems] = useState<Product[] | null>(null);
   const [error, setError] = useState("");
-  const load = () => api<{ products: Product[] }>("/wishlist").then((r) => setItems(r.products)).catch((e) => setError(e.message));
+  const load = () => api<{ products: Product[] }>("/wishlist").then((r) => { setItems(r.products); setError(""); }).catch((e) => setError(e.message));
   useEffect(() => { if (user) load(); }, [user]);
+  async function remove(p: Product) {
+    try {
+      await api(`/wishlist/${p.id}`, { method: "DELETE" });
+      toast.info(`${p.name} removed from wishlist`);
+      load();
+    } catch (e) { const m = (e as Error).message; setError(m); toast.error(m); }
+  }
   if (!ready) return <div className="container empty">Loading…</div>;
   if (!user) return <div className="container empty">Please <Link href="/login?next=/wishlist"><u>log in</u></Link> to see your wishlist.</div>;
   return (
@@ -24,7 +33,7 @@ export default function WishlistPage() {
           {items.map((p) => (
             <div key={p.id} className="stack" style={{ gap: 8 }}>
               <ProductCard p={p} />
-              <button className="btn sm ghost" onClick={() => api(`/wishlist/${p.id}`, { method: "DELETE" }).then(load).catch((e) => setError(e.message))}>Remove from wishlist</button>
+              <button className="btn sm ghost" onClick={() => remove(p)}>Remove from wishlist</button>
             </div>
           ))}
         </div>

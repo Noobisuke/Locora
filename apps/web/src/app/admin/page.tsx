@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { rupees } from "@/lib/format";
 import RoleGate from "@/components/RoleGate";
+import SafeImage from "@/components/SafeImage";
+import { useToast } from "@/components/Toast";
 
 const TABS = [
   { id: "overview", label: "Overview", icon: "📊" },
@@ -16,15 +18,15 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 function Admin() {
+  const toast = useToast();
   const [tab, setTab] = useState<TabId>("overview");
-  const [data, setData] = useState<any>(null);
+  const [tabData, setTabData] = useState<Partial<Record<TabId, any>>>({});
+  const data = tabData[tab] ?? null;
   const [partners, setPartners] = useState<any[]>([]);
   const [error, setError] = useState("");
-  const [msg, setMsg] = useState("");
   const [searchFilter, setSearchFilter] = useState("");
 
   const load = useCallback(() => {
-    setData(null);
     setError("");
     const path: Record<TabId, string> = {
       overview: "/admin/dashboard",
@@ -35,7 +37,7 @@ function Admin() {
       audit: "/admin/audit-logs",
     };
     api<any>(path[tab])
-      .then(setData)
+      .then((r) => setTabData((prev) => ({ ...prev, [tab]: r })))
       .catch((e) => setError(e.message));
 
     if (tab === "orders") {
@@ -49,13 +51,15 @@ function Admin() {
 
   async function act(fn: () => Promise<unknown>, ok: string) {
     setError("");
-    setMsg("");
     try {
       await fn();
-      setMsg(ok);
+      toast.success(ok);
+      setTabData({});
       load();
     } catch (e) {
-      setError((e as Error).message);
+      const m = (e as Error).message;
+      setError(m);
+      toast.error(m);
     }
   }
 
@@ -99,7 +103,6 @@ function Admin() {
 
       {/* Notifications */}
       {error && <div className="notice warn" style={{ marginBottom: 16 }}>⚠️ {error}</div>}
-      {msg && <div className="notice ok" style={{ marginBottom: 16 }}>✓ {msg}</div>}
 
       {/* Loading Skeleton */}
       {!data && !error && (
@@ -292,7 +295,7 @@ function Admin() {
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                           {p.images?.[0]?.url ? (
-                            <img src={p.images[0].url} alt="" className="product-row-thumb" />
+                            <SafeImage src={p.images[0].url} alt={p.name} className="product-row-thumb" sizes="44px" />
                           ) : (
                             <div className="product-row-thumb" style={{ display: "grid", placeItems: "center", color: "#94a3b8" }}>📦</div>
                           )}

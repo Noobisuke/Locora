@@ -183,6 +183,7 @@ textarea{resize:vertical}
 .active-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .pager{display:flex;gap:12px;align-items:center;justify-content:center;margin:28px 0}
 .pager span{font-size:.88rem;color:var(--muted)}
+.grid-loading{opacity:.55;pointer-events:none}
 
 /* ---------- Product detail ---------- */
 .detail{display:grid;gap:32px;grid-template-columns:1fr;padding:8px 0 16px}
@@ -319,6 +320,21 @@ th{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mu
 .app-card{border:1px solid var(--line);border-radius:12px;padding:20px;background:#fff;transition:box-shadow .15s ease;display:flex;flex-direction:column;gap:12px}
 .app-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.06)}
 .search-input-pill{min-height:38px;padding:6px 14px;border-radius:999px;font-size:.88rem;border:1px solid #cbd5e1;background:#fff;max-width:240px}
+
+/* ---------- Toast notifications ---------- */
+.toast-region{position:fixed;right:18px;bottom:18px;z-index:100;display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 28px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;background:#1c1917;color:#fafaf9;border-radius:14px;padding:12px 12px 12px 14px;box-shadow:0 14px 36px rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);border-left:4px solid #fbbf24;font-size:.88rem;font-weight:500;animation:toast-in .22s cubic-bezier(.2,.8,.2,1)}
+.toast.success{border-left-color:#34d399}
+.toast.error{border-left-color:#f87171}
+.toast-icon{flex:none;width:22px;height:22px;border-radius:999px;display:grid;place-items:center;font-size:.75rem;font-weight:800;margin-top:1px;background:#78350f;color:#fde68a}
+.toast.success .toast-icon{background:#065f46;color:#a7f3d0}
+.toast.error .toast-icon{background:#7f1d1d;color:#fecaca}
+.toast-msg{flex:1;line-height:1.4;overflow-wrap:anywhere}
+.toast-close{flex:none;background:transparent;border:0;color:#a8a29e;font-size:1.15rem;line-height:1;padding:2px 5px;cursor:pointer;border-radius:6px;min-height:0;width:auto}
+.toast-close:hover{color:#fff;background:rgba(255,255,255,.08)}
+@keyframes toast-in{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@media(max-width:560px){.toast-region{left:14px;right:14px;bottom:14px;width:auto}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
 
 /* ---------- Responsive ---------- */
 @media(max-width:1024px){

@@ -10,22 +10,30 @@ function Listing() {
   const [cats, setCats] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [data, setData] = useState<{ products: Product[]; total: number; pageSize: number } | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const params = sp.toString();
   const [min, setMin] = useState(sp.get("minPrice") ? String(Number(sp.get("minPrice")) / 100) : "");
   const [max, setMax] = useState(sp.get("maxPrice") ? String(Number(sp.get("maxPrice")) / 100) : "");
 
   const set = (changes: Record<string, string>) => {
-    const next = new URLSearchParams(sp.toString());
+    const next = new URLSearchParams(params);
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     if (!("page" in changes)) next.delete("page"); // any filter change goes back to page 1
-    router.push(`/products?${next.toString()}`);
+    router.push(next.toString() ? `/products?${next.toString()}` : "/products");
   };
   useEffect(() => { api<{ categories: typeof cats }>("/categories").then((r) => setCats(r.categories)).catch(() => {}); }, []);
   useEffect(() => {
-    setMin(sp.get("minPrice") ? String(Number(sp.get("minPrice")) / 100) : "");
-    setMax(sp.get("maxPrice") ? String(Number(sp.get("maxPrice")) / 100) : "");
-    setData(null); setError("");
-    api<{ products: Product[]; total: number; pageSize: number }>(`/products?${sp.toString()}`).then(setData).catch((e) => setError(e.message));
-  }, [sp]);
+    const next = new URLSearchParams(params);
+    setMin(next.get("minPrice") ? String(Number(next.get("minPrice")) / 100) : "");
+    setMax(next.get("maxPrice") ? String(Number(next.get("maxPrice")) / 100) : "");
+    setError(""); setLoading(true);
+    let alive = true;
+    // Keep the previous results on screen while the next page loads; the cache serves repeat tabs instantly.
+    api<{ products: Product[]; total: number; pageSize: number }>(params ? `/products?${params}` : "/products")
+      .then((r) => { if (alive) { setData(r); setLoading(false); } })
+      .catch((e) => { if (alive) { setError(e.message); setLoading(false); } });
+    return () => { alive = false; };
+  }, [params]);
 
   const q = sp.get("q");
   const catSlug = sp.get("category");
@@ -56,11 +64,11 @@ function Listing() {
           <span className="ic">🚚</span><div><b>Free delivery</b><span>On orders above ₹499</span></div>
         </div>
       </aside>
-      <section>
+      <section aria-busy={loading}>
         <div className="results-head">
           <div>
             <h1 style={{ fontSize: "1.5rem", margin: 0 }}>{q ? `Results for “${q}”` : cat ? cat.name : sp.get("featured") ? "Featured products" : "All products"}</h1>
-            {data && <p className="sub" style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: ".86rem" }}>{data.total} product{data.total === 1 ? "" : "s"} found</p>}
+            {data && <p className="sub" style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: ".86rem" }}>{data.total} product{data.total === 1 ? "" : "s"} found{loading ? " · updating…" : ""}</p>}
           </div>
         </div>
         {hasFilters && (
@@ -75,11 +83,11 @@ function Listing() {
         {!data && !error && <div className="grid">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton" />)}</div>}
         {data?.products.length === 0 && <div className="empty">No products match your filters. <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => router.push("/products")}>Clear filters</button></div>}
         {data && data.products.length > 0 && <>
-          <div className="grid">{data.products.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+          <div className={`grid${loading ? " grid-loading" : ""}`}>{data.products.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} />)}</div>
           {pages > 1 && <nav className="pager" aria-label="Pagination">
-            <button className="btn ghost" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })}>← Previous</button>
+            <button className="btn ghost" disabled={loading || page <= 1} onClick={() => set({ page: String(page - 1) })}>← Previous</button>
             <span>Page {page} of {pages}</span>
-            <button className="btn ghost" disabled={page >= pages} onClick={() => set({ page: String(page + 1) })}>Next →</button>
+            <button className="btn ghost" disabled={loading || page >= pages} onClick={() => set({ page: String(page + 1) })}>Next →</button>
           </nav>}</>}
       </section>
     </div>

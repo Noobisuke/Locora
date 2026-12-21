@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { api, apiUpload } from "@/lib/api";
 import RoleGate from "@/components/RoleGate";
 import SafeImage from "@/components/SafeImage";
+import { useToast } from "@/components/Toast";
 
 type NewImg = { file: File; preview: string };
 const MAX = 5 * 1024 * 1024;
@@ -12,6 +13,7 @@ function Form() {
   const { id } = useParams<{ id: string }>();
   const isNew = id === "new";
   const router = useRouter();
+  const toast = useToast();
   const [cats, setCats] = useState<any[]>([]);
   const [f, setF] = useState({ name: "", description: "", categoryId: "", price: "", originalPrice: "", stock: "0", isActive: true });
   const [existing, setExisting] = useState<any[]>([]);
@@ -48,9 +50,10 @@ function Form() {
       const pid = isNew ? (await api<any>("/seller/products", { method: "POST", body })).product.id : (await api<any>(`/seller/products/${id}`, { method: "PUT", body })).product.id;
       const failed: string[] = [];
       for (const img of fresh) { try { await apiUpload(`/seller/products/${pid}/images`, img.file); } catch (err) { failed.push(`${img.file.name}: ${(err as Error).message}`); } }
-      if (failed.length) { setErrors(["Product saved, but some images failed:", ...failed]); setFresh([]); if (isNew) router.replace(`/seller/products/${pid}`); else loadProduct(); setBusy(false); return; }
+      if (failed.length) { setErrors(["Product saved, but some images failed:", ...failed]); toast.error("Product saved, but some images failed."); setFresh([]); if (isNew) router.replace(`/seller/products/${pid}`); else loadProduct(); setBusy(false); return; }
+      toast.success(isNew ? "Product added" : "Product saved");
       router.push("/seller");
-    } catch (err) { setErrors([(err as Error).message]); setBusy(false); }
+    } catch (err) { const m = (err as Error).message; setErrors([m]); toast.error(m); setBusy(false); }
   }
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<any>) => setF({ ...f, [k]: e.target.value });
   return (
@@ -68,13 +71,13 @@ function Form() {
 
         <label>Images (up to 6, JPEG/PNG/WebP, 5 MB each)</label>
         <div className="previews">
-          {existing.map((im, i) => <div key={im.id} className="preview"><SafeImage src={im.url} alt="Saved image" />
-            {i === 0 ? <span className="badge ok">Primary</span> : <button type="button" className="btn sm ghost" onClick={() => api(`/seller/products/${id}/images/${im.id}/primary`, { method: "PUT" }).then(loadProduct).catch((e) => setErrors([e.message]))}>Make primary</button>}
-            <button type="button" className="btn sm danger" onClick={() => confirm("Remove this image?") && api(`/seller/products/${id}/images/${im.id}`, { method: "DELETE" }).then(loadProduct).catch((e) => setErrors([e.message]))}>Remove</button></div>)}
-          {fresh.map((im, i) => <div key={im.preview} className="preview"><SafeImage src={im.preview} alt="New image" />
+          {existing.map((im, i) => <div key={im.id} className="preview"><SafeImage src={im.url} alt="Saved image" sizes="96px" />
+            {i === 0 ? <span className="badge ok">Primary</span> : <button type="button" className="btn sm ghost" onClick={() => api(`/seller/products/${id}/images/${im.id}/primary`, { method: "PUT" }).then(() => { toast.success("Primary image updated"); loadProduct(); }).catch((e) => { setErrors([e.message]); toast.error(e.message); })}>Make primary</button>}
+            <button type="button" className="btn sm danger" onClick={() => confirm("Remove this image?") && api(`/seller/products/${id}/images/${im.id}`, { method: "DELETE" }).then(() => { toast.info("Image removed"); loadProduct(); }).catch((e) => { setErrors([e.message]); toast.error(e.message); })}>Remove</button></div>)}
+          {fresh.map((im, i) => <div key={im.preview} className="preview"><SafeImage src={im.preview} alt="New image" sizes="96px" />
             <span className="badge">{existing.length === 0 && i === 0 ? "Primary (new)" : "New"}</span>
             {existing.length === 0 && i > 0 && <button type="button" className="btn sm ghost" onClick={() => makeFirst(i)}>Make primary</button>}
-            <button type="button" className="btn sm danger" onClick={() => { URL.revokeObjectURL(im.preview); setFresh(fresh.filter((_, k) => k !== i)); }}>Remove</button></div>)}
+            <button type="button" className="btn sm danger" onClick={() => { URL.revokeObjectURL(im.preview); setFresh(fresh.filter((_, k) => k !== i)); toast.info("Image removed"); }}>Remove</button></div>)}
         </div>
         <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={pick} />
         <button className="btn" disabled={busy}>{busy ? "Saving…" : "Save product"}</button>

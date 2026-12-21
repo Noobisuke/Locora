@@ -1,19 +1,29 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, CartData } from "@/lib/api";
+import { api, CartData, primeApiCache } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { rupees } from "@/lib/format";
 import SafeImage from "@/components/SafeImage";
+import { useToast } from "@/components/Toast";
 
 export default function CartPage() {
   const { user, ready } = useAuth();
+  const toast = useToast();
   const [cart, setCart] = useState<CartData | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { if (user) api<CartData>("/cart").then(setCart).catch((e) => setError(e.message)); }, [user]);
   async function setQty(productId: string, quantity: number) {
     setError("");
-    try { setCart(await api<CartData>("/cart/items", { method: "PUT", body: { productId, quantity } })); window.dispatchEvent(new Event("locora:cart")); } catch (e) { setError((e as Error).message); }
+    try {
+      const updated = await api<CartData>("/cart/items", { method: "PUT", body: { productId, quantity } });
+      const before = cart?.subtotalPaise ?? 0;
+      setCart(updated);
+      primeApiCache("/cart", updated);
+      window.dispatchEvent(new CustomEvent("locora:cart", { detail: updated }));
+      if (quantity <= 0) toast.info("Removed from cart");
+      else if (before < 49900 && updated.subtotalPaise >= 49900) toast.success("Free delivery unlocked!");
+    } catch (e) { const m = (e as Error).message; setError(m); toast.error(m); }
   }
   if (!ready) return <div className="container empty" style={{ marginTop: 32 }}>Loading…</div>;
   if (!user) return <div className="container empty" style={{ marginTop: 32 }}>Please <Link href="/login?next=/cart"><u>log in</u></Link> to see your cart.</div>;
@@ -40,7 +50,7 @@ export default function CartPage() {
           <div className="panel">
             {cart.items.map((i) => (
               <div className="line" key={i.productId}>
-                <SafeImage src={i.image} alt={i.name} />
+                <SafeImage src={i.image} alt={i.name} sizes="76px" />
                 <div className="grow">
                   <Link href={`/products/${i.productId}`}><strong>{i.name}</strong></Link>
                   <div className="muted">{i.store.name} · {rupees(i.unitPricePaise)} each</div>

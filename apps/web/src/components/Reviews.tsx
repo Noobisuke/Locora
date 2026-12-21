@@ -2,20 +2,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useToast } from "@/components/Toast";
 
 type Data = { average: number | null; count: number; reviews: { id: string; rating: number; comment: string | null; createdAt: string; name: string }[] };
 
 export default function Reviews({ productId }: { productId: string }) {
   const { user } = useAuth();
+  const toast = useToast();
   const [d, setD] = useState<Data | null>(null);
   const [rating, setRating] = useState(5); const [comment, setComment] = useState("");
-  const [error, setError] = useState(""); const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
   const load = useCallback(() => { api<Data>(`/products/${productId}/reviews`).then(setD).catch(() => {}); }, [productId]);
   useEffect(load, [load]);
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setError(""); setMsg("");
-    try { await api(`/products/${productId}/reviews`, { method: "POST", body: { rating, comment: comment || undefined } }); setMsg("Thanks for your review!"); setComment(""); load(); }
-    catch (err) { setError((err as Error).message); }
+    e.preventDefault(); setError("");
+    try { await api(`/products/${productId}/reviews`, { method: "POST", body: { rating, comment: comment || undefined } }); toast.success("Thanks for your review!"); setComment(""); load(); }
+    catch (err) { const m = (err as Error).message; setError(m); toast.error(m); }
   }
   return (
     <section className="stack" style={{ padding: "0 0 24px" }}>
@@ -26,7 +28,7 @@ export default function Reviews({ productId }: { productId: string }) {
         <strong>Write a review</strong><span className="muted">Only customers who received this product can review it.</span>
         <select aria-label="Rating" value={rating} onChange={(e) => setRating(Number(e.target.value))}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} star{n > 1 && "s"}</option>)}</select>
         <textarea aria-label="Comment" rows={3} maxLength={500} placeholder="Optional comment" value={comment} onChange={(e) => setComment(e.target.value)} />
-        {error && <div className="error">{error}</div>}{msg && <div className="badge ok">{msg}</div>}
+        {error && <div className="error">{error}</div>}
         <button className="btn" type="submit">Submit review</button></form>}
     </section>
   );
