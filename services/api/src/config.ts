@@ -15,6 +15,7 @@ const schema = z.object({
   BREVO_API_KEY: z.string().optional(),
   MAIL_FROM_EMAIL: z.string().optional(), // must be a sender verified in Brevo
   MAIL_FROM_NAME: z.string().default("Locora"),
+  ABSTRACT_EMAIL_API_KEY: z.string().optional(), // optional: real-mailbox check on signup (abstractapi.com)
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),

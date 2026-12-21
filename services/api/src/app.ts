@@ -17,6 +17,7 @@ import { deliveryRouter } from "./routes/delivery";
 import { paymentRouter, razorpayWebhook } from "./routes/payments";
 import { reviewRouter } from "./routes/reviews";
 import { expireUnpaidOrders } from "./lib/expire";
+import { mailConfigured } from "./lib/mailer";
 
 const app = express();
 
@@ -60,7 +61,7 @@ app.use(express.json({ limit: "100kb" }));
 app.use(morgan(config.NODE_ENV === "production" ? "combined" : "dev")); // logs request lines only, not bodies
 
 app.get("/api/health", async (_req, res) => {
-  try { await prisma.$queryRaw`SELECT 1`; res.json({ status: "ok", database: "up" }); }
+  try { await prisma.$queryRaw`SELECT 1`; res.json({ status: "ok", database: "up", emailChecks: { abstract: Boolean(process.env.ABSTRACT_EMAIL_API_KEY), mailProvider: mailConfigured() } }); }
   catch { res.status(503).json({ status: "degraded", database: "down" }); }
 });
 

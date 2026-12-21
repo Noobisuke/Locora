@@ -7,7 +7,7 @@ import { config } from "../config";
 import crypto from "crypto";
 import { requireAuth } from "../middleware/auth";
 import { mailConfigured, sendMail } from "../lib/mailer";
-import { checkEmailDomain } from "../lib/emailCheck";
+import { checkEmailDomain, checkMailboxExists } from "../lib/emailCheck";
 import { issueCode, MailUnavailable, verifyCode } from "../lib/otp";
 
 export const authRouter = Router();
@@ -35,6 +35,13 @@ authRouter.post("/register", async (req, res) => {
   if (mailConfigured()) { // real provider connected: reject made-up and throwaway domains before sending anything
     const verdict = await checkEmailDomain(p.data.email);
     if (!verdict.ok) return res.status(400).json({ error: verdict.reason, details: { email: [verdict.reason] } });
+  }
+  if (process.env.ABSTRACT_EMAIL_API_KEY) { // runs whenever the key is set, even where no email provider is connected
+    const exists0 = await prisma.user.findUnique({ where: { email: p.data.email }, select: { emailVerifiedAt: true } });
+    if (!exists0?.emailVerifiedAt) { // only spend an Abstract check on addresses that are not already registered
+      const box = await checkMailboxExists(p.data.email);
+      if (!box.ok) return res.status(400).json({ error: box.reason, details: { email: [box.reason] } });
+    }
   }
   const exists = await prisma.user.findUnique({ where: { email: p.data.email } });
   if (exists?.emailVerifiedAt) return res.status(409).json({ error: "Email already registered. Please log in." });
