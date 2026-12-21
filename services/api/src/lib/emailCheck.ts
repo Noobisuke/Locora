@@ -74,29 +74,57 @@ export async function checkEmailDomain(email: string): Promise<EmailVerdict> {
   }
 }
 
-// ---- Optional real-mailbox check through Abstract's Email Validation API ----
-// Enabled only when ABSTRACT_EMAIL_API_KEY is set. Abstract's free plan is small (100 checks per month, 1 per second),
-// so this runs LAST, after the free offline and DNS checks, and remembers answers. It FAILS OPEN: if Abstract is slow,
-// over quota, or unsure (UNKNOWN), the person is let through and the emailed code is the final proof.
+// ---- Optional real-mailbox check through Abstract ----
+// Abstract has two email APIs with DIFFERENT keys and addresses:
+//   * Email Reputation (newer; what a new account's default key is for): emailreputation.abstractapi.com
+//   * Email Validation (older):                                         emailvalidation.abstractapi.com
+// We try the newer one first and fall back to the older one if the key is rejected (401).
+// Enabled only when ABSTRACT_EMAIL_API_KEY is set. The free plan is small, so this runs LAST (after the free offline
+// and DNS checks), remembers answers, and FAILS OPEN: if Abstract is slow, over quota or unsure, the person is let
+// through and the emailed code is the final proof.
 const mailboxCache = new Map<string, { at: number; verdict: EmailVerdict }>();
 const MAILBOX_TTL_MS = 24 * 60 * 60_000;
+const NO_SUCH_ADDRESS = "That email address does not appear to exist. Check it and try again.";
+
+type ReputationReply = { email_deliverability?: { status?: string; status_detail?: string | null; is_format_valid?: boolean | null }; email_quality?: { is_disposable?: boolean | null } };
+type ValidationReply = { deliverability?: string; is_valid_format?: { value?: boolean | null }; is_disposable_email?: { value?: boolean | null } };
+
+function readReputation(d: ReputationReply): EmailVerdict {
+  const del = d.email_deliverability;
+  if (del?.is_format_valid === false) return { ok: false, reason: "Enter a valid email address" };
+  if (d.email_quality?.is_disposable === true) return { ok: false, reason: "Temporary or disposable email addresses are not allowed" };
+  // Only "this address cannot exist" answers block. A full mailbox or an unreachable server is not proof of a fake address.
+  const gone = ["invalid_mailbox", "dns_record_not_found", "invalid format"];
+  if (del?.status?.toLowerCase() === "undeliverable" && gone.includes((del.status_detail ?? "").toLowerCase())) return { ok: false, reason: NO_SUCH_ADDRESS };
+  return { ok: true };
+}
+function readValidation(d: ValidationReply): EmailVerdict {
+  if (d.is_valid_format?.value === false) return { ok: false, reason: "Enter a valid email address" };
+  if (d.is_disposable_email?.value === true) return { ok: false, reason: "Temporary or disposable email addresses are not allowed" };
+  if (d.deliverability === "UNDELIVERABLE") return { ok: false, reason: NO_SUCH_ADDRESS };
+  return { ok: true };
+}
 
 export async function checkMailboxExists(email: string): Promise<EmailVerdict> {
-  const key = process.env.ABSTRACT_EMAIL_API_KEY;
+  // Tolerate a key pasted with spaces or surrounding quotes (a common cause of a 401 from Abstract).
+  const key = process.env.ABSTRACT_EMAIL_API_KEY?.trim().replace(/^["']|["']$/g, "").trim();
   if (!key) return { ok: true };
   const hit = mailboxCache.get(email);
   if (hit && Date.now() - hit.at < MAILBOX_TTL_MS) return hit.verdict;
+  const domain = email.split("@")[1];
   try {
-    const url = `https://emailvalidation.abstractapi.com/v1/?api_key=${encodeURIComponent(key)}&email=${encodeURIComponent(email)}&auto_correct=false`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
-    const domain = email.split("@")[1];
-    if (!res.ok) { console.warn(`[abstract] ${domain}: HTTP ${res.status}, letting signup through`); return { ok: true }; } // 401 bad key, 422 quota used up, 429 rate limit, 5xx: never block signups for these
-    const d = (await res.json()) as { deliverability?: string; is_valid_format?: { value?: boolean | null }; is_disposable_email?: { value?: boolean | null } };
-    let verdict: EmailVerdict = { ok: true };
-    if (d.is_valid_format?.value === false) verdict = { ok: false, reason: "Enter a valid email address" };
-    else if (d.is_disposable_email?.value === true) verdict = { ok: false, reason: "Temporary or disposable email addresses are not allowed" };
-    else if (d.deliverability === "UNDELIVERABLE") verdict = { ok: false, reason: "That email address does not appear to exist. Check it and try again." };
-    console.log(`[abstract] ${domain}: deliverability=${d.deliverability ?? "?"} -> ${verdict.ok ? "allowed" : "BLOCKED"}`);
+    const q = `api_key=${encodeURIComponent(key)}&email=${encodeURIComponent(email)}`;
+    let api = "reputation";
+    let res = await fetch(`https://emailreputation.abstractapi.com/v1/?${q}&fields=email_deliverability,email_quality.is_disposable`, { signal: AbortSignal.timeout(4000) });
+    if (res.status === 401) { // not a key for the newer product: try the older Email Validation API
+      api = "validation";
+      res = await fetch(`https://emailvalidation.abstractapi.com/v1/?${q}&auto_correct=false`, { signal: AbortSignal.timeout(4000) });
+    }
+    if (!res.ok) { console.warn(`[abstract] ${domain}: ${api} API answered HTTP ${res.status}, letting signup through`); return { ok: true }; } // 401 bad key, 422/403 quota used up, 429 rate limit, 5xx
+    const data = await res.json();
+    const verdict = api === "reputation" ? readReputation(data as ReputationReply) : readValidation(data as ValidationReply);
+    const seen = api === "reputation" ? `${(data as ReputationReply).email_deliverability?.status ?? "?"}/${(data as ReputationReply).email_deliverability?.status_detail ?? "-"}` : (data as ValidationReply).deliverability ?? "?";
+    console.log(`[abstract] ${domain}: ${api} API says ${seen} -> ${verdict.ok ? "allowed" : "BLOCKED"}`);
     if (mailboxCache.size > 1000) mailboxCache.clear();
     mailboxCache.set(email, { at: Date.now(), verdict });
     return verdict;

@@ -27,17 +27,33 @@ test("offline checks accept normal addresses", () => {
   for (const e of ["rahul.sharma92@gmail.com", "jagjot@outlook.com", "priyasharma+shop@gmail.com", "owner@mycompany.in"]) assert.equal(localCheck(e), null, e);
 });
 
-test("mailbox check blocks UNDELIVERABLE, allows everything else, and fails open", async () => {
+test("mailbox check: newer Reputation API, fallback to older Validation API, and fail-open", async () => {
   const realFetch = globalThis.fetch;
-  process.env.ABSTRACT_EMAIL_API_KEY = "k";
-  const reply = (status: number, body: unknown) => (globalThis.fetch = (async () => new Response(JSON.stringify(body), { status })) as typeof fetch);
+  process.env.ABSTRACT_EMAIL_API_KEY = " \"k\" "; // spaces and quotes are tolerated
+  type Route = (url: string) => Response;
+  const mock = (route: Route) => (globalThis.fetch = (async (u: string) => route(String(u))) as typeof fetch);
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  const isNew = (u: string) => u.includes("emailreputation.");
   try {
-    reply(200, { deliverability: "UNDELIVERABLE", is_valid_format: { value: true }, is_disposable_email: { value: false } });
+    // newer API: invalid mailbox blocks
+    mock((u) => isNew(u) ? json(200, { email_deliverability: { status: "undeliverable", status_detail: "invalid_mailbox", is_format_valid: true }, email_quality: { is_disposable: false } }) : json(500, {}));
     assert.equal((await checkMailboxExists("nobody1@example.org")).ok, false);
-    reply(200, { deliverability: "UNKNOWN", is_valid_format: { value: true }, is_disposable_email: { value: false } });
-    assert.equal((await checkMailboxExists("maybe1@example.org")).ok, true);
-    reply(422, { error: { message: "quota" } });
+    // newer API: unknown / full mailbox / unreachable server never block
+    for (const [i, st] of [["unknown", null], ["undeliverable", "full_mailbox"], ["undeliverable", "unavailable_server"]].entries()) {
+      mock(() => json(200, { email_deliverability: { status: st[0], status_detail: st[1], is_format_valid: true }, email_quality: { is_disposable: false } }));
+      assert.equal((await checkMailboxExists(`soft${i}@example.org`)).ok, true, String(st));
+    }
+    // newer API: disposable blocks
+    mock(() => json(200, { email_deliverability: { status: "deliverable" }, email_quality: { is_disposable: true } }));
+    assert.equal((await checkMailboxExists("temp1@example.org")).ok, false);
+    // key only valid for the older API: 401 on the new one, then the old one decides
+    mock((u) => isNew(u) ? json(401, { error: { code: "unauthorized" } }) : json(200, { deliverability: "UNDELIVERABLE", is_valid_format: { value: true }, is_disposable_email: { value: false } }));
+    assert.equal((await checkMailboxExists("old1@example.org")).ok, false);
+    // quota / errors / network failure / missing key: fail open
+    mock(() => json(422, { error: "quota" }));
     assert.equal((await checkMailboxExists("quota1@example.org")).ok, true);
+    mock(() => json(401, {}));
+    assert.equal((await checkMailboxExists("badkey1@example.org")).ok, true);
     globalThis.fetch = (async () => { throw new Error("network"); }) as typeof fetch;
     assert.equal((await checkMailboxExists("down1@example.org")).ok, true);
     delete process.env.ABSTRACT_EMAIL_API_KEY;
