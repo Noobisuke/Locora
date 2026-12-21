@@ -14,11 +14,6 @@ export const metadata: Metadata = {
   // Security headers via meta tags (supplements the server-side headers from the API)
   referrer: "strict-origin-when-cross-origin",
   // Note: Full CSP is set on the server (API). This meta provides additional client-side hardening.
-  applesicontouch: "images/touch-icon-180x180.png",
-  tiles: {
-    image: "/images/tile-144x144.png",
-    color: "#0f766e",
-  },
   openGraph: {
     title: "Locora - Everything Around You",
     description: "Your City, Your Store. Shop from trusted local stores with fast delivery.",

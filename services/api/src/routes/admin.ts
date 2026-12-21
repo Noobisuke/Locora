@@ -19,7 +19,7 @@ const adminLimiter = rateLimit({
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole("ADMIN"));
-adminRouter.use(rateLimiter);
+adminRouter.use(adminLimiter);
 
 adminRouter.get("/dashboard", async (_req, res) => {
   const [users, stores, products, pendingApps, orders, revenue] = await Promise.all([
