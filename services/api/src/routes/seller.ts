@@ -4,6 +4,7 @@ import { prisma } from "../db";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { imageUpload, isRealImage, storageConfigured, uploadToCloudinary, deleteFromCloudinary } from "../lib/upload";
 import { syncOrderStatus } from "../lib/orderStatus";
+import { notifyAdminsOfApplication } from "../lib/notify";
 
 export const sellerRouter = Router();
 sellerRouter.use(requireAuth);
@@ -25,6 +26,8 @@ sellerRouter.post("/apply", async (req, res) => {
   const pending = await prisma.sellerApplication.findFirst({ where: { userId: req.user!.id, status: "PENDING" } });
   if (pending) return res.status(409).json({ error: "You already have a pending application" });
   const application = await prisma.sellerApplication.create({ data: { ...p.data, userId: req.user!.id } });
+  const applicant = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { name: true, email: true } });
+  if (applicant) await notifyAdminsOfApplication(application, applicant); // awaited so serverless does not freeze it; never throws
   res.status(201).json({ application });
 });
 sellerRouter.get("/application", async (req, res) => {

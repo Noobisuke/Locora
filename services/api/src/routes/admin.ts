@@ -2,8 +2,9 @@ import { Prisma } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth, requireRole, forgetCachedUser } from "../middleware/auth";
 import { audit } from "../lib/audit";
+import { notifyApplicantOfDecision } from "../lib/notify";
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole("ADMIN"));
@@ -16,6 +17,12 @@ adminRouter.get("/dashboard", async (_req, res) => {
     prisma.order.aggregate({ where: { status: { not: "CANCELLED" } }, _sum: { totalPaise: true } }),
   ]);
   res.json({ users, stores, products, pendingApplications: pendingApps, ordersByStatus: orders, revenuePaise: revenue._sum.totalPaise ?? 0 });
+});
+
+// Tiny, fast endpoint the header polls so an admin sees waiting applications without opening the panel.
+adminRouter.get("/counts", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ pendingApplications: await prisma.sellerApplication.count({ where: { status: "PENDING" } }) });
 });
 
 adminRouter.get("/users", async (_req, res) => {
@@ -32,6 +39,7 @@ adminRouter.patch("/users/:id/active", async (req, res) => {
 });
 
 adminRouter.get("/seller-applications", async (req, res) => {
+  res.set("Cache-Control", "no-store");
   const parsed = z.enum(["PENDING", "APPROVED", "REJECTED"]).optional().safeParse(req.query.status);
   if (!parsed.success) return res.status(400).json({ error: "Invalid status filter" });
   const status = parsed.data;
@@ -52,9 +60,12 @@ adminRouter.post("/seller-applications/:id/review", async (req, res) => {
       await tx.store.create({ data: { ownerId: app.userId, name: app.storeName, description: app.description, contactPhone: app.contactPhone, address: app.address, serviceArea: app.serviceArea } });
     }
     await audit(tx, req.user!.id, `SELLER_${p.data.decision}`, "SellerApplication", app.id);
-    return "ok" as const;
+    return { app };
   });
   if (outcome === "gone") return res.status(409).json({ error: "Application not found or already reviewed" });
+  forgetCachedUser(outcome.app.userId); // the applicant's role just changed
+  const applicant = await prisma.user.findUnique({ where: { id: outcome.app.userId }, select: { email: true } });
+  if (applicant) await notifyApplicantOfDecision(applicant.email, outcome.app.storeName, p.data.decision === "APPROVED", p.data.note);
   res.json({ ok: true });
 });
 

@@ -36,7 +36,7 @@ function Admin() {
       users: "/admin/users",
       audit: "/admin/audit-logs",
     };
-    api<any>(path[tab])
+    api<any>(path[tab], { cache: false }) // admin data must always be fresh
       .then((r) => setTabData((prev) => ({ ...prev, [tab]: r })))
       .catch((e) => setError(e.message));
 
@@ -48,6 +48,25 @@ function Admin() {
   }, [tab]);
 
   useEffect(load, [load]);
+
+  // Opening /admin?tab=applications (the link in the email and in the header) lands on the applications tab.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t && TABS.some((x) => x.id === t)) setTab(t as TabId);
+  }, []);
+  // Keep the pending-application count live while the panel is open, and reload the list when it grows.
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    let last = -1;
+    const poll = () => api<{ pendingApplications: number }>("/admin/counts", { cache: false }).then((r) => {
+      setPending(r.pendingApplications);
+      if (last !== -1 && r.pendingApplications !== last) { window.dispatchEvent(new Event("locora:applications")); if (tab === "applications") load(); }
+      last = r.pendingApplications;
+    }).catch(() => {});
+    poll();
+    const t = setInterval(poll, 20_000);
+    return () => clearInterval(t);
+  }, [tab, load]);
 
   async function act(fn: () => Promise<unknown>, ok: string) {
     setError("");
@@ -94,9 +113,7 @@ function Admin() {
           >
             <span>{t.icon}</span>
             <span>{t.label}</span>
-            {tab === "overview" && t.id === "applications" && data?.pendingApplications > 0 && (
-              <span className="tab-badge">{data.pendingApplications}</span>
-            )}
+            {t.id === "applications" && pending > 0 && <span className="tab-badge">{pending}</span>}
           </button>
         ))}
       </div>

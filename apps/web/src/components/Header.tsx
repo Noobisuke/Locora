@@ -37,6 +37,17 @@ export default function Header() {
     window.addEventListener("locora:cart", onCart);
     return () => window.removeEventListener("locora:cart", onCart);
   }, [user]);
+  // Admins: poll for waiting seller applications so a new one shows up on the "Admin" link within ~30 seconds.
+  const [pendingApps, setPendingApps] = useState(0);
+  useEffect(() => {
+    if (user?.role !== "ADMIN") { setPendingApps(0); return; }
+    const poll = () => { if (document.visibilityState === "visible") api<{ pendingApplications: number }>("/admin/counts", { cache: false }).then((r) => setPendingApps(r.pendingApplications)).catch(() => {}); };
+    poll();
+    const t = setInterval(poll, 30_000);
+    document.addEventListener("visibilitychange", poll);
+    window.addEventListener("locora:applications", poll);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", poll); window.removeEventListener("locora:applications", poll); };
+  }, [user?.role]);
   const go = () => setOpen(false);
   const activeCat = sp.get("category");
   const warm = (path: string) => { prefetchApi(path); };
@@ -58,7 +69,7 @@ export default function Header() {
               <Link className="nav-link" href="/account">Account</Link>
               {user.role === "CUSTOMER" && <Link className="nav-link accent" href="/seller/apply">Sell on Locora</Link>}
               {user.role === "SELLER" && <Link className="nav-link accent" href="/seller">Seller Hub</Link>}
-              {user.role === "ADMIN" && <Link className="nav-link accent" href="/admin">Admin</Link>}
+              {user.role === "ADMIN" && <Link className="nav-link accent" href="/admin?tab=applications">Admin{pendingApps > 0 && <span className="count">{pendingApps}</span>}</Link>}
               {user.role === "DELIVERY" && <Link className="nav-link accent" href="/delivery">Deliveries</Link>}
               <span className="who">Hi, {user.name.split(" ")[0]}</span>
               <button className="btn ghost sm" onClick={() => { logout(); router.push("/"); }}>Logout</button>
